@@ -13,6 +13,21 @@ import com.example.aplikasistockopnameperpus.adapter.SimpleTextAdapter
 import com.example.aplikasistockopnameperpus.databinding.ActivityReadBarcodeBinding
 import com.example.aplikasistockopnameperpus.viewmodel.ReadBarcodeViewModel
 
+/**
+ * Activity untuk membaca dan menampilkan daftar barcode yang dipindai.
+ *
+ * Activity ini memungkinkan pengguna untuk:
+ * - Memindai barcode menggunakan tombol fisik atau tombol di layar.
+ * - Melihat barcode terakhir yang dipindai.
+ * - Melihat riwayat barcode yang telah dipindai.
+ * - Menghapus riwayat pemindaian.
+ *
+ * @property binding Binding untuk layout activity_read_barcode.
+ * @property viewModel ViewModel yang menangani logika bisnis untuk pemindaian barcode.
+ * @property barcodeAdapter Adapter untuk RecyclerView yang menampilkan daftar barcode.
+ * @property TRIGGER_KEY_MAIN Kode tombol fisik utama untuk memicu pemindaian.
+ * @property TRIGGER_KEY_BACKUP Kode tombol fisik cadangan untuk memicu pemindaian.
+ */
 class ReadBarcodeActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityReadBarcodeBinding
@@ -22,6 +37,11 @@ class ReadBarcodeActivity : AppCompatActivity() {
     private val TRIGGER_KEY_MAIN = 293
     private val TRIGGER_KEY_BACKUP = 139
 
+    /**
+     * Dipanggil saat activity dibuat.
+     *
+     * @param savedInstanceState State yang disimpan dari instance sebelumnya.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityReadBarcodeBinding.inflate(layoutInflater)
@@ -40,7 +60,9 @@ class ReadBarcodeActivity : AppCompatActivity() {
         observeViewModel()
     }
 
-    // --- FUNGSI BARU UNTUK CLICK LISTENER ---
+    /**
+     * Mengatur listener untuk tombol di UI.
+     */
     private fun setupClickListeners() {
         binding.fabScanBarcode.setOnClickListener {
             // Panggil fungsi start di ViewModel
@@ -48,8 +70,10 @@ class ReadBarcodeActivity : AppCompatActivity() {
             viewModel.startBarcodeScan()
         }
     }
-    // ----------------------------------------
 
+    /**
+     * Mengatur RecyclerView untuk menampilkan daftar barcode.
+     */
     private fun setupRecyclerView() {
         barcodeAdapter = SimpleTextAdapter(emptyList())
         binding.recyclerViewScannedBarcodes.apply {
@@ -61,6 +85,9 @@ class ReadBarcodeActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Mengamati perubahan pada LiveData di [viewModel].
+     */
     private fun observeViewModel() {
         viewModel.lastScannedBarcode.observe(this) { barcode ->
             binding.textViewLastScannedBarcodeValue.text = barcode ?: ""
@@ -80,11 +107,23 @@ class ReadBarcodeActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Membuat menu options.
+     *
+     * @param menu Menu yang akan dibuat.
+     * @return `true` jika menu dibuat.
+     */
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
         menuInflater.inflate(R.menu.menu_clear_list, menu)
         return true
     }
 
+    /**
+     * Menangani item menu yang dipilih.
+     *
+     * @param item Item menu yang dipilih.
+     * @return `true` jika item ditangani, `false` jika tidak.
+     */
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.action_clear -> {
@@ -95,7 +134,13 @@ class ReadBarcodeActivity : AppCompatActivity() {
         }
     }
 
-    // Fungsi onKeyDown dan onKeyUp tetap sama
+    /**
+     * Menangani event penekanan tombol.
+     *
+     * @param keyCode Kode tombol yang ditekan.
+     * @param event Event penekanan tombol.
+     * @return `true` jika event ditangani, `false` jika tidak.
+     */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (event == null) return super.onKeyDown(keyCode, event)
         if (keyCode == TRIGGER_KEY_MAIN || keyCode == TRIGGER_KEY_BACKUP) {
@@ -107,6 +152,13 @@ class ReadBarcodeActivity : AppCompatActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
+    /**
+     * Menangani event pelepasan tombol.
+     *
+     * @param keyCode Kode tombol yang dilepas.
+     * @param event Event pelepasan tombol.
+     * @return `true` jika event ditangani, `false` jika tidak.
+     */
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
         if (event == null) return super.onKeyUp(keyCode, event)
         if (keyCode == TRIGGER_KEY_MAIN || keyCode == TRIGGER_KEY_BACKUP) {
@@ -116,11 +168,17 @@ class ReadBarcodeActivity : AppCompatActivity() {
         return super.onKeyUp(keyCode, event)
     }
 
+    /**
+     * Dipanggil saat activity dijeda.
+     */
     override fun onPause() {
         super.onPause()
         viewModel.stopBarcodeScan()
     }
 
+    /**
+     * Dipanggil saat activity dihancurkan.
+     */
     override fun onDestroy() {
         super.onDestroy()
         // Saat activity benar-benar dihancurkan, bersihkan listener

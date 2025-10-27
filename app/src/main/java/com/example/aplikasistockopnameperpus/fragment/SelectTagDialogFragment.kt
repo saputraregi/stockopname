@@ -1,4 +1,4 @@
-package com.example.aplikasistockopnameperpus.fragment // atau package yang sesuai
+package com.example.aplikasistockopnameperpus.fragment
 
 import android.app.Dialog
 import android.content.Context
@@ -9,11 +9,6 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-// Hapus impor yang tidak digunakan jika ada, contoh:
-// import androidx.compose.foundation.layout.size
-// import androidx.compose.ui.semantics.text
-// import androidx.glance.visibility
-import androidx.core.widget.addTextChangedListener
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -21,9 +16,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.aplikasistockopnameperpus.MyApplication
-import com.example.aplikasistockopnameperpus.R // Pastikan R diimpor jika menggunakan resource string
+import com.example.aplikasistockopnameperpus.R
 import com.example.aplikasistockopnameperpus.adapter.SelectableBookAdapter
-// import com.example.aplikasistockopnameperpus.data.database.BookMaster // Tidak digunakan secara langsung di sini
 import com.example.aplikasistockopnameperpus.databinding.DialogSelectRfidTagBinding
 import com.example.aplikasistockopnameperpus.viewmodel.SelectTagUiState
 import com.example.aplikasistockopnameperpus.viewmodel.SelectTagViewModel
@@ -31,6 +25,18 @@ import com.example.aplikasistockopnameperpus.viewmodel.SelectTagViewModelFactory
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 
+/**
+ * DialogFragment untuk menampilkan daftar buku yang dapat dipilih.
+ *
+ * Dialog ini memungkinkan pengguna untuk mencari dan memilih buku yang sudah memiliki EPC (RFID tag)
+ * untuk digunakan dalam operasi lain, seperti pencarian radar.
+ *
+ * @property _binding Binding untuk layout dialog (nullable).
+ * @property binding Versi non-null dari _binding.
+ * @property viewModel ViewModel untuk mengelola logika dan data dialog.
+ * @property selectableBookAdapter Adapter untuk menampilkan daftar buku.
+ * @property listener Listener untuk mengirimkan EPC yang dipilih kembali ke host (Activity/Fragment).
+ */
 class SelectTagDialogFragment : DialogFragment() {
 
     private var _binding: DialogSelectRfidTagBinding? = null
@@ -43,6 +49,7 @@ class SelectTagDialogFragment : DialogFragment() {
     }
     private lateinit var selectableBookAdapter: SelectableBookAdapter
 
+    /** Antarmuka untuk mengirimkan EPC yang dipilih ke host. */
     interface OnTagSelectedListener {
         fun onTagSelected(selectedEpc: String)
     }
@@ -51,15 +58,14 @@ class SelectTagDialogFragment : DialogFragment() {
 
     companion object {
         const val TAG = "SelectTagDialogFragment"
+        /** Factory method untuk membuat instance baru dari dialog ini. */
         fun newInstance(): SelectTagDialogFragment {
             return SelectTagDialogFragment()
         }
-        private val LOG_TAG_LIFECYCLE = "${TAG}_Lifecycle"
     }
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
-        Log.d(LOG_TAG_LIFECYCLE, "onAttach called")
         if (context is OnTagSelectedListener) {
             listener = context
         } else if (parentFragment is OnTagSelectedListener) {
@@ -68,82 +74,39 @@ class SelectTagDialogFragment : DialogFragment() {
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        Log.d(LOG_TAG_LIFECYCLE, "onCreateDialog called")
-        // Inflasi binding tetap di sini karena dibutuhkan oleh setView()
         _binding = DialogSelectRfidTagBinding.inflate(LayoutInflater.from(requireContext()))
 
-        // !!! HAPUS PEMANGGILAN INI DARI SINI !!!
-        // setupRecyclerView()
-        // setupSearch()
-        // observeViewModelState()
-
-        // Panggil initialLoad di sini atau di onResume/onStart jika perlu refresh setiap kali dialog muncul
         if (savedInstanceState == null) {
             viewModel.initialLoad()
-            Log.d(TAG, "Initial data load requested.")
         }
 
         return MaterialAlertDialogBuilder(requireContext())
             .setTitle(getString(R.string.title_select_rfid_tag_dialog))
-            .setView(binding.root) // binding.root sudah tersedia dari _binding
-            .setNegativeButton(getString(R.string.action_cancel)) { dialog, _ ->
-                Log.d(TAG, "Cancel button clicked.")
-                this.dismiss()
-            }
+            .setView(binding.root)
+            .setNegativeButton(getString(R.string.action_cancel)) { _, _ -> dismiss() }
             .create()
     }
 
-    // onCreateView tetap diperlukan jika Anda ingin memanipulasi view lebih lanjut,
-    // atau sebagai tempat standar untuk inflasi jika tidak menggunakan setView di onCreateDialog.
-    // Untuk DialogFragment, jika Anda sudah setView di onCreateDialog, onCreateView mungkin tidak banyak
-    // melakukan apa-apa selain mengembalikan view yang sudah ada atau di-inflate di sana.
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        Log.d(LOG_TAG_LIFECYCLE, "onCreateView called")
-        // Jika _binding belum di-inflate di onCreateDialog (misalnya jika Anda tidak meng-override onCreateDialog
-        // dan hanya menggunakan onCreateView untuk dialog kustom biasa), Anda akan meng-inflate di sini.
-        // Namun, karena Anda meng-inflate di onCreateDialog dan menggunakan setView(),
-        // _binding seharusnya sudah ada. Kita bisa jaga-jaga.
-        if (_binding == null) {
-            Log.d(TAG, "Inflating binding in onCreateView as it was null (should have been inflated in onCreateDialog).")
-            _binding = DialogSelectRfidTagBinding.inflate(inflater, container, false)
-        }
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        // Karena view sudah di-inflate di onCreateDialog, kita hanya mengembalikannya di sini.
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        Log.d(LOG_TAG_LIFECYCLE, "onViewCreated called")
-
-        // --- PINDAHKAN PEMANGGILAN KE SINI ---
-        // Pastikan _binding tidak null di sini. Karena view sudah dibuat, _binding seharusnya sudah ada.
         setupRecyclerView()
         setupSearch()
-        observeViewModelState() // Sekarang aman untuk memanggil ini
-        // --- AKHIR PEMINDAHAN ---
+        observeViewModelState()
     }
 
+    /** Menginisialisasi RecyclerView dan adapternya. */
     private fun setupRecyclerView() {
-        // Pastikan _binding tidak null. Ini seharusnya aman karena dipanggil dari onViewCreated.
-        if (_binding == null) {
-            Log.e(TAG, "setupRecyclerView called when _binding is null. This should not happen if called from onViewCreated.")
-            return
-        }
-        Log.d(TAG, "setupRecyclerView called")
         selectableBookAdapter = SelectableBookAdapter { selectedBook ->
-            selectedBook.rfidTagHex?.let { epc ->
-                if (epc.isNotBlank()) {
-                    Log.i(TAG, "Book selected: ${selectedBook.title}, EPC: $epc")
-                    listener?.onTagSelected(epc)
+            selectedBook.rfidTagHex?.let {
+                if (it.isNotBlank()) {
+                    listener?.onTagSelected(it)
                     dismiss()
-                } else {
-                    Log.w(TAG, "Selected book '${selectedBook.title}' has blank EPC, selection ignored.")
-                }
-            } ?: run {
-                Log.w(TAG, "Selected book '${selectedBook.title}' has null EPC, selection ignored.")
+                } 
             }
         }
         binding.recyclerViewSelectableBooks.apply {
@@ -153,32 +116,22 @@ class SelectTagDialogFragment : DialogFragment() {
         }
     }
 
+    /** Menginisialisasi listener untuk field pencarian. */
     private fun setupSearch() {
-        if (_binding == null) {
-            Log.e(TAG, "setupSearch called when _binding is null.")
-            return
-        }
-        Log.d(TAG, "setupSearch called")
         binding.editTextSearchBookQuery.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                val query = s.toString()
-                Log.d(TAG, "Search query changed: $query")
-                viewModel.setSearchQuery(query)
+                viewModel.setSearchQuery(s.toString())
             }
             override fun afterTextChanged(s: Editable?) {}
         })
     }
 
+    /** Mengamati perubahan state dari ViewModel untuk memperbarui UI. */
     private fun observeViewModelState() {
-        // Tidak perlu cek _binding di sini karena viewLifecycleOwner adalah fokusnya
-        Log.d(TAG, "observeViewModelState called")
-        // viewLifecycleOwner aman digunakan di sini karena kita berada setelah onViewCreated
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.uiState.collect { state ->
-                    Log.d(TAG, "New UI State received: ${state::class.java.simpleName}")
-                    // Pastikan _binding tidak null sebelum mengakses propertinya
                     _binding?.let { currentBinding ->
                         when (state) {
                             is SelectTagUiState.Loading -> {
@@ -191,14 +144,12 @@ class SelectTagDialogFragment : DialogFragment() {
                                 currentBinding.recyclerViewSelectableBooks.visibility = View.VISIBLE
                                 currentBinding.textViewNoBooksFound.visibility = View.GONE
                                 selectableBookAdapter.submitList(state.books)
-                                Log.d(TAG, "Success state: Displaying ${state.books.size} books.")
                             }
                             is SelectTagUiState.Error -> {
                                 currentBinding.progressBarLoadingBooks.visibility = View.GONE
                                 currentBinding.recyclerViewSelectableBooks.visibility = View.GONE
                                 currentBinding.textViewNoBooksFound.visibility = View.VISIBLE
                                 currentBinding.textViewNoBooksFound.text = getString(R.string.error_loading_books_message, state.message)
-                                Log.e(TAG, "Error state: ${state.message}")
                             }
                             is SelectTagUiState.Empty -> {
                                 currentBinding.progressBarLoadingBooks.visibility = View.GONE
@@ -206,11 +157,8 @@ class SelectTagDialogFragment : DialogFragment() {
                                 currentBinding.textViewNoBooksFound.visibility = View.VISIBLE
                                 currentBinding.textViewNoBooksFound.text = getString(R.string.message_no_books_found_or_tagged)
                                 selectableBookAdapter.submitList(emptyList())
-                                Log.d(TAG, "Empty state: No books to display.")
                             }
                         }
-                    } ?: run {
-                        Log.e(TAG, "observeViewModelState collected new state but _binding was null. UI will not update.")
                     }
                 }
             }
@@ -219,16 +167,12 @@ class SelectTagDialogFragment : DialogFragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
-        Log.d(LOG_TAG_LIFECYCLE, "onDestroyView called, _binding is nulled.")
-        // Penting untuk membersihkan binding untuk mencegah memory leak, terutama dengan ViewBinding di Fragment.
-        // Cek binding sebelum mengakses propertinya untuk menghindari NullPointerException jika onDestroyView dipanggil lebih dari sekali
-        _binding?.recyclerViewSelectableBooks?.adapter = null // Lepaskan adapter
+        _binding?.recyclerViewSelectableBooks?.adapter = null
         _binding = null
     }
 
     override fun onDetach() {
         super.onDetach()
-        Log.d(LOG_TAG_LIFECYCLE, "onDetach called, listener is nulled.")
         listener = null
     }
 }

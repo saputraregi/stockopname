@@ -2,7 +2,6 @@ package com.example.aplikasistockopnameperpus.util.exporter
 
 import android.util.Log
 import com.example.aplikasistockopnameperpus.data.database.BookMaster
-// Import Enum Anda jika ada (misal: PairingStatus, ScanStatus)
 import com.example.aplikasistockopnameperpus.data.database.StockOpnameItem
 import com.example.aplikasistockopnameperpus.data.database.StockOpnameReport
 import kotlinx.coroutines.Dispatchers
@@ -15,14 +14,24 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * Implementasi [FileExporter] untuk file Excel (XLSX).
+ *
+ * Kelas ini menggunakan library Apache POI untuk membuat dan menulis data ke file spreadsheet Excel.
+ * Ini mendukung pembuatan header dengan gaya (styling) dan penulisan data baris per baris.
+ */
 class ExcelFileExporter : FileExporter {
 
     companion object {
         private const val TAG = "ExcelFileExporter"
-        // Menggunakan java.util.Date untuk SimpleDateFormat
         private val DATE_FORMATTER = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
     }
 
+    /**
+     * Membuat gaya (style) untuk sel header di file Excel.
+     * @param workbook Workbook tempat gaya akan dibuat.
+     * @return [CellStyle] untuk header.
+     */
     private fun createHeaderCellStyle(workbook: Workbook): CellStyle {
         val headerFont: Font = workbook.createFont().apply {
             bold = true
@@ -32,8 +41,6 @@ class ExcelFileExporter : FileExporter {
             setFont(headerFont)
             alignment = HorizontalAlignment.CENTER
             verticalAlignment = VerticalAlignment.CENTER
-            // fillForegroundColor = IndexedColors.GREY_25_PERCENT.getIndex()
-            // fillPattern = FillPatternType.SOLID_FOREGROUND
             borderBottom = BorderStyle.THIN
             borderTop = BorderStyle.THIN
             borderLeft = BorderStyle.THIN
@@ -41,6 +48,13 @@ class ExcelFileExporter : FileExporter {
         }
     }
 
+    /**
+     * Mengekspor daftar [BookMaster] ke file Excel.
+     * @param books Daftar buku.
+     * @param outputStream Stream tujuan.
+     * @param headers Daftar header kolom.
+     * @return [ExportResult] yang menandakan hasil operasi.
+     */
     override suspend fun exportBooks(
         books: List<BookMaster>,
         outputStream: OutputStream,
@@ -56,7 +70,6 @@ class ExcelFileExporter : FileExporter {
                     val sheet: Sheet = workbook.createSheet("Master Buku")
                     val headerCellStyle = createHeaderCellStyle(workbook)
 
-                    // Tulis header
                     val headerRowExcel: Row = sheet.createRow(0)
                     headers.forEachIndexed { index, headerText ->
                         val cell: Cell = headerRowExcel.createCell(index)
@@ -64,7 +77,6 @@ class ExcelFileExporter : FileExporter {
                         cell.cellStyle = headerCellStyle
                     }
 
-                    // Tulis data buku
                     var rowIndex = 1
                     books.forEach { book ->
                         val currentRow = sheet.createRow(rowIndex++)
@@ -80,18 +92,10 @@ class ExcelFileExporter : FileExporter {
                                 "CALLNUMBER" -> book.callNumber ?: ""
                                 "RFIDTAGHEX" -> book.rfidTagHex ?: ""
                                 "TID" -> book.tid ?: ""
-                                "PAIRINGSTATUS" -> book.pairingStatus.name // Asumsi Enum
+                                "PAIRINGSTATUS" -> book.pairingStatus.name
                                 "PAIRINGTIMESTAMP" -> pairingTimestampStr
-                                "ACTUALLOCATION" -> book.locationName ?: "" // Sesuai CsvExporter Anda
+                                "ACTUALLOCATION" -> book.locationName ?: ""
                                 "LASTSEENTIMESTAMP" -> lastSeenStr
-                                // Tambahkan case lain dari BookMaster jika diperlukan
-                                // "AUTHOR" -> book.author ?: ""
-                                // "PUBLISHER" -> book.publisher ?: ""
-                                // "YEARPUBLISHED" -> book.yearPublished?.toString() ?: ""
-                                // "CATEGORY" -> book.category ?: ""
-                                // "EXPECTEDLOCATION" -> book.expectedLocation ?: ""
-                                // "SCANSTATUS" -> book.scanStatus.name // Asumsi Enum
-                                // "NOTES" -> book.notes ?: ""
                                 else -> ""
                             }
                             currentRow.createCell(cellIndex++).setCellValue(cellValue)
@@ -114,6 +118,13 @@ class ExcelFileExporter : FileExporter {
         }
     }
 
+    /**
+     * Mengekspor daftar [StockOpnameItem] ke file Excel.
+     * @param opnameItems Daftar item opname.
+     * @param outputStream Stream tujuan.
+     * @param headers Daftar header kolom.
+     * @return [ExportResult] yang menandakan hasil operasi.
+     */
     override suspend fun exportOpnameItems(
         opnameItems: List<StockOpnameItem>,
         outputStream: OutputStream,
@@ -141,8 +152,7 @@ class ExcelFileExporter : FileExporter {
                         val currentRow = sheet.createRow(rowIndex++)
                         var cellIndex = 0
 
-                        val scanTimestampStr = item.scanTimestamp.takeIf { it > 0L }
-                            ?.let { DATE_FORMATTER.format(Date(it)) } ?: ""
+                        val scanTimestampStr = item.scanTimestamp.takeIf { it > 0L }?.let { DATE_FORMATTER.format(Date(it)) } ?: ""
 
                         headers.forEach { header ->
                             val cellValue: String = when (header.uppercase()) {
@@ -152,7 +162,7 @@ class ExcelFileExporter : FileExporter {
                                 "ITEMCODE_MASTER" -> item.itemCodeMaster ?: ""
                                 "TITLE_MASTER" -> item.titleMaster ?: ""
                                 "SCAN_TIMESTAMP" -> scanTimestampStr
-                                "STATUS" -> item.status // 'status' adalah String
+                                "STATUS" -> item.status
                                 "ACTUAL_LOCATION_IF_DIFFERENT" -> item.actualLocationIfDifferent ?: ""
                                 else -> ""
                             }
@@ -176,6 +186,14 @@ class ExcelFileExporter : FileExporter {
         }
     }
 
+    /**
+     * Mengekspor hasil opname lengkap (laporan dan item) ke file Excel.
+     * @param opnameItems Daftar item opname.
+     * @param report Detail laporan.
+     * @param outputStream Stream tujuan.
+     * @param headers Daftar header kolom.
+     * @return [ExportResult] yang menandakan hasil operasi.
+     */
     override suspend fun exportOpnameResults(
         opnameItems: List<StockOpnameItem>,
         report: StockOpnameReport?,
@@ -184,11 +202,11 @@ class ExcelFileExporter : FileExporter {
     ): ExportResult {
         return withContext(Dispatchers.IO) {
             if (opnameItems.isEmpty() && report == null) {
-                Log.i(TAG, "No data (items or report) to export for opname results.")
+                Log.i(TAG, "No data to export for opname results.")
                 return@withContext ExportResult.NoDataToExport
             }
             if (headers.isEmpty()) {
-                Log.w(TAG, "Headers are empty for exporting opname results. Excel sheet might be malformed.")
+                Log.w(TAG, "Headers are empty for exporting opname results.")
             }
 
             try {
@@ -210,16 +228,12 @@ class ExcelFileExporter : FileExporter {
                             val currentRow = sheet.createRow(rowIndex++)
                             var cellIndex = 0
 
-                            val scanTimestampStr = item.scanTimestamp.takeIf { it > 0L }
-                                ?.let { DATE_FORMATTER.format(Date(it)) } ?: ""
-                            val reportStartTimeStr = report?.startTimeMillis
-                                ?.let { DATE_FORMATTER.format(Date(it)) } ?: ""
-                            val reportEndTimeStr = report?.endTimeMillis
-                                ?.let { DATE_FORMATTER.format(Date(it)) } ?: ""
+                            val scanTimestampStr = item.scanTimestamp.takeIf { it > 0L }?.let { DATE_FORMATTER.format(Date(it)) } ?: ""
+                            val reportStartTimeStr = report?.startTimeMillis?.let { DATE_FORMATTER.format(Date(it)) } ?: ""
+                            val reportEndTimeStr = report?.endTimeMillis?.let { DATE_FORMATTER.format(Date(it)) } ?: ""
 
                             headers.forEach { header ->
                                 val cellValue: String = when (header.uppercase()) {
-                                    // Kolom dari StockOpnameReport
                                     "REPORT_ID" -> report?.reportId?.toString() ?: ""
                                     "REPORT_NAME" -> report?.reportName ?: ""
                                     "REPORT_START_TIME" -> reportStartTimeStr
@@ -229,13 +243,12 @@ class ExcelFileExporter : FileExporter {
                                     "TOTAL_ITEMS_MISSING" -> report?.totalItemsMissing?.toString() ?: ""
                                     "TOTAL_ITEMS_NEW_OR_UNEXPECTED" -> report?.totalItemsNewOrUnexpected?.toString() ?: ""
 
-                                    // Kolom dari StockOpnameItem
                                     "RFID_SCANNED" -> item.rfidTagHexScanned
                                     "TID_SCANNED" -> item.tidScanned ?: ""
                                     "ITEMCODE_MASTER" -> item.itemCodeMaster ?: ""
                                     "TITLE_MASTER" -> item.titleMaster ?: ""
                                     "SCAN_TIMESTAMP" -> scanTimestampStr
-                                    "STATUS" -> item.status // 'status' adalah String
+                                    "STATUS" -> item.status
                                     "ACTUAL_LOCATION_IF_DIFFERENT" -> item.actualLocationIfDifferent ?: ""
                                     else -> ""
                                 }
@@ -243,7 +256,6 @@ class ExcelFileExporter : FileExporter {
                             }
                         }
                     } else if (report != null) {
-                        // Hanya ada info report
                         val currentRow = sheet.createRow(rowIndex++)
                         var cellIndex = 0
 
@@ -260,9 +272,6 @@ class ExcelFileExporter : FileExporter {
                                 "TOTAL_ITEMS_FOUND" -> report.totalItemsFound.toString()
                                 "TOTAL_ITEMS_MISSING" -> report.totalItemsMissing.toString()
                                 "TOTAL_ITEMS_NEW_OR_UNEXPECTED" -> report.totalItemsNewOrUnexpected.toString()
-                                // Kolom item akan kosong
-                                "RFID_SCANNED", "TID_SCANNED", "ITEMCODE_MASTER", "TITLE_MASTER",
-                                "SCAN_TIMESTAMP", "STATUS", "ACTUAL_LOCATION_IF_DIFFERENT" -> ""
                                 else -> ""
                             }
                             currentRow.createCell(cellIndex++).setCellValue(cellValue)

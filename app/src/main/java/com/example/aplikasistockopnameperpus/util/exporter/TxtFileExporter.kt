@@ -3,7 +3,7 @@ package com.example.aplikasistockopnameperpus.util.exporter
 import android.util.Log
 import com.example.aplikasistockopnameperpus.data.database.BookMaster
 import com.example.aplikasistockopnameperpus.data.database.StockOpnameItem
-import com.example.aplikasistockopnameperpus.data.database.StockOpnameReport // Pastikan ini diimpor
+import com.example.aplikasistockopnameperpus.data.database.StockOpnameReport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedWriter
@@ -14,32 +14,38 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * Implementasi [FileExporter] untuk file teks biasa (TXT) yang menggunakan delimiter.
+ *
+ * @property delimiter Karakter yang digunakan untuk memisahkan kolom.
+ */
 class TxtFileExporter(private val delimiter: String = ",") : FileExporter {
 
     companion object {
         private const val TAG = "TxtFileExporter"
-        // Menggunakan java.util.Date untuk SimpleDateFormat
         private val DATE_FORMATTER = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
 
-        // Helper untuk null-safe toString dan formatting
+        /**
+         * Memformat field data menjadi String untuk ditulis ke file.
+         * @param data Data yang akan diformat.
+         * @return String yang telah diformat.
+         */
         private fun formatField(data: Any?): String {
             return when (data) {
                 null -> ""
-                is Long -> if (data > 0L) DATE_FORMATTER.format(Date(data)) else "" // Asumsi Long adalah timestamp
+                is Long -> if (data > 0L) DATE_FORMATTER.format(Date(data)) else ""
                 is Date -> DATE_FORMATTER.format(data)
-                is Enum<*> -> data.name // Untuk Enum seperti PairingStatus, ScanStatus
+                is Enum<*> -> data.name
                 else -> data.toString()
             }
         }
     }
 
     /**
-     * Exports a list of item codes (typically itemCodeMaster from StockOpnameItem) to a TXT file,
-     * with each item code on a new line. No headers are written.
-     *
-     * @param itemCodes The list of item code strings to export.
-     * @param outputStream The stream to write the TXT data to.
-     * @return ExportResult indicating success or failure.
+     * Mengekspor daftar kode item ke file TXT, satu kode per baris.
+     * @param itemCodes Daftar kode item.
+     * @param outputStream Stream tujuan.
+     * @return [ExportResult] yang menandakan hasil operasi.
      */
     suspend fun exportItemCodeList(
         itemCodes: List<String>,
@@ -53,8 +59,8 @@ class TxtFileExporter(private val delimiter: String = ",") : FileExporter {
             try {
                 BufferedWriter(OutputStreamWriter(outputStream, "UTF-8")).use { writer ->
                     itemCodes.forEach { itemCode ->
-                        writer.append(itemCode) // Tulis item code
-                        writer.newLine()        // Pindah ke baris baru
+                        writer.append(itemCode)
+                        writer.newLine()
                     }
                     writer.flush()
                 }
@@ -69,6 +75,13 @@ class TxtFileExporter(private val delimiter: String = ",") : FileExporter {
         }
     }
 
+    /**
+     * Mengekspor daftar [BookMaster] ke file TXT.
+     * @param books Daftar buku.
+     * @param outputStream Stream tujuan.
+     * @param headers Daftar header kolom.
+     * @return [ExportResult] yang menandakan hasil operasi.
+     */
     override suspend fun exportBooks(
         books: List<BookMaster>,
         outputStream: OutputStream,
@@ -92,19 +105,11 @@ class TxtFileExporter(private val delimiter: String = ",") : FileExporter {
                                 "CALLNUMBER" -> formatField(book.callNumber)
                                 "RFIDTAGHEX" -> formatField(book.rfidTagHex)
                                 "TID" -> formatField(book.tid)
-                                "PAIRINGSTATUS" -> formatField(book.pairingStatus) // Asumsi Enum
+                                "PAIRINGSTATUS" -> formatField(book.pairingStatus)
                                 "PAIRINGTIMESTAMP" -> formatField(book.pairingTimestamp)
-                                "ACTUALLOCATION" -> formatField(book.locationName) // Sesuai CsvExporter Anda
+                                "ACTUALLOCATION" -> formatField(book.locationName)
                                 "LASTSEENTIMESTAMP" -> formatField(book.lastSeenTimestamp)
-                                // Tambahkan case lain dari BookMaster jika diperlukan dan ada di headers
-                                // "AUTHOR" -> formatField(book.author)
-                                // "PUBLISHER" -> formatField(book.publisher)
-                                // "YEARPUBLISHED" -> formatField(book.yearPublished)
-                                // "CATEGORY" -> formatField(book.category)
-                                // "EXPECTEDLOCATION" -> formatField(book.expectedLocation)
-                                // "SCANSTATUS" -> formatField(book.scanStatus) // Asumsi Enum
-                                // "NOTES" -> formatField(book.notes)
-                                else -> "" // Kolom kosong jika header tidak dikenal
+                                else -> ""
                             }
                         }
                         writer.append(lineValues.joinToString(delimiter))
@@ -123,6 +128,13 @@ class TxtFileExporter(private val delimiter: String = ",") : FileExporter {
         }
     }
 
+    /**
+     * Mengekspor daftar [StockOpnameItem] ke file TXT.
+     * @param opnameItems Daftar item opname.
+     * @param outputStream Stream tujuan.
+     * @param headers Daftar header kolom.
+     * @return [ExportResult] yang menandakan hasil operasi.
+     */
     override suspend fun exportOpnameItems(
         opnameItems: List<StockOpnameItem>,
         outputStream: OutputStream,
@@ -147,7 +159,7 @@ class TxtFileExporter(private val delimiter: String = ",") : FileExporter {
                                 "ITEMCODE_MASTER" -> formatField(item.itemCodeMaster)
                                 "TITLE_MASTER" -> formatField(item.titleMaster)
                                 "SCAN_TIMESTAMP" -> formatField(item.scanTimestamp)
-                                "STATUS" -> formatField(item.status) // 'status' adalah String
+                                "STATUS" -> formatField(item.status)
                                 "ACTUAL_LOCATION_IF_DIFFERENT" -> formatField(item.actualLocationIfDifferent)
                                 else -> ""
                             }
@@ -168,6 +180,14 @@ class TxtFileExporter(private val delimiter: String = ",") : FileExporter {
         }
     }
 
+    /**
+     * Mengekspor hasil opname lengkap (laporan dan item) ke file TXT.
+     * @param opnameItems Daftar item opname.
+     * @param report Detail laporan.
+     * @param outputStream Stream tujuan.
+     * @param headers Daftar header kolom.
+     * @return [ExportResult] yang menandakan hasil operasi.
+     */
     override suspend fun exportOpnameResults(
         opnameItems: List<StockOpnameItem>,
         report: StockOpnameReport?,
@@ -176,11 +196,11 @@ class TxtFileExporter(private val delimiter: String = ",") : FileExporter {
     ): ExportResult {
         return withContext(Dispatchers.IO) {
             if (opnameItems.isEmpty() && report == null) {
-                Log.i(TAG, "No data (items or report) to export for opname results to TXT.")
+                Log.i(TAG, "No data to export for opname results to TXT.")
                 return@withContext ExportResult.NoDataToExport
             }
             if (headers.isEmpty()) {
-                Log.w(TAG, "Headers are empty for exporting opname results to TXT. File might be malformed.")
+                Log.w(TAG, "Headers are empty for exporting opname results to TXT.")
             }
 
             try {
@@ -192,7 +212,6 @@ class TxtFileExporter(private val delimiter: String = ",") : FileExporter {
                         opnameItems.forEach { item ->
                             val lineValues = headers.map { header ->
                                 when (header.uppercase()) {
-                                    // Kolom dari StockOpnameReport
                                     "REPORT_ID" -> formatField(report?.reportId)
                                     "REPORT_NAME" -> formatField(report?.reportName)
                                     "REPORT_START_TIME" -> formatField(report?.startTimeMillis)
@@ -202,13 +221,12 @@ class TxtFileExporter(private val delimiter: String = ",") : FileExporter {
                                     "TOTAL_ITEMS_MISSING" -> formatField(report?.totalItemsMissing)
                                     "TOTAL_ITEMS_NEW_OR_UNEXPECTED" -> formatField(report?.totalItemsNewOrUnexpected)
 
-                                    // Kolom dari StockOpnameItem
                                     "RFID_SCANNED" -> formatField(item.rfidTagHexScanned)
                                     "TID_SCANNED" -> formatField(item.tidScanned)
                                     "ITEMCODE_MASTER" -> formatField(item.itemCodeMaster)
                                     "TITLE_MASTER" -> formatField(item.titleMaster)
                                     "SCAN_TIMESTAMP" -> formatField(item.scanTimestamp)
-                                    "STATUS" -> formatField(item.status) // 'status' adalah String
+                                    "STATUS" -> formatField(item.status)
                                     "ACTUAL_LOCATION_IF_DIFFERENT" -> formatField(item.actualLocationIfDifferent)
                                     else -> ""
                                 }
@@ -217,7 +235,6 @@ class TxtFileExporter(private val delimiter: String = ",") : FileExporter {
                             writer.newLine()
                         }
                     } else if (report != null) {
-                        // Hanya ada info report
                         val lineValues = headers.map { header ->
                             when (header.uppercase()) {
                                 "REPORT_ID" -> formatField(report.reportId)
@@ -228,9 +245,6 @@ class TxtFileExporter(private val delimiter: String = ",") : FileExporter {
                                 "TOTAL_ITEMS_FOUND" -> formatField(report.totalItemsFound)
                                 "TOTAL_ITEMS_MISSING" -> formatField(report.totalItemsMissing)
                                 "TOTAL_ITEMS_NEW_OR_UNEXPECTED" -> formatField(report.totalItemsNewOrUnexpected)
-                                // Kolom item akan kosong
-                                "RFID_SCANNED", "TID_SCANNED", "ITEMCODE_MASTER", "TITLE_MASTER",
-                                "SCAN_TIMESTAMP", "STATUS", "ACTUAL_LOCATION_IF_DIFFERENT" -> ""
                                 else -> ""
                             }
                         }

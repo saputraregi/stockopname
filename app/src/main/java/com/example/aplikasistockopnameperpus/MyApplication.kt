@@ -7,10 +7,25 @@ import com.example.aplikasistockopnameperpus.data.repository.BookRepository
 import com.example.aplikasistockopnameperpus.sdk.ChainwaySDKManager
 import com.example.aplikasistockopnameperpus.util.RealtimeStreamManager
 
+/**
+ * Kelas [Application] kustom untuk aplikasi ini.
+ *
+ * Kelas ini bertanggung jawab untuk inisialisasi komponen-komponen penting
+ * yang dibutuhkan selama siklus hidup aplikasi, seperti database, repository,
+ * dan SDK manager.
+ */
 class MyApplication : Application() {
 
+    /**
+     * Properti lazy untuk mendapatkan instance dari [AppDatabase].
+     * Instance ini akan dibuat hanya sekali saat pertama kali diakses.
+     */
     private val database by lazy { AppDatabase.getDatabase(this) }
 
+    /**
+     * Properti lazy untuk mendapatkan instance dari [BookRepository].
+     * Repository ini menyediakan akses terpusat ke data buku.
+     */
     val bookRepository by lazy {
         BookRepository(
             bookMasterDao = database.bookMasterDao(),
@@ -19,14 +34,26 @@ class MyApplication : Application() {
         )
     }
 
+    /**
+     * Properti lazy untuk mendapatkan instance dari [RealtimeStreamManager].
+     * Manager ini digunakan untuk streaming data secara realtime.
+     */
     val realtimeStreamManager: RealtimeStreamManager by lazy {
         RealtimeStreamManager()
     }
 
-    // Hanya satu instance dari ChainwaySDKManager yang dikelola di sini
+    /**
+     * Instance dari [ChainwaySDKManager] yang digunakan di seluruh aplikasi.
+     * Setter bersifat privat untuk memastikan instance ini hanya diinisialisasi di dalam kelas ini.
+     */
     lateinit var sdkManager: ChainwaySDKManager
         private set
 
+    /**
+     * Dipanggil saat aplikasi dibuat.
+     *
+     * Metode ini menginisialisasi [ChainwaySDKManager].
+     */
     override fun onCreate() {
         super.onCreate()
         Log.d("MyApplication", "Application Created")
@@ -44,6 +71,11 @@ class MyApplication : Application() {
         }
     }
 
+    /**
+     * Dipanggil saat aplikasi dihentikan.
+     *
+     * Metode ini melepaskan sumber daya yang digunakan oleh [ChainwaySDKManager].
+     */
     override fun onTerminate() {
         super.onTerminate()
         Log.d("MyApplication", "Application Terminated")

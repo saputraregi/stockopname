@@ -26,6 +26,22 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.io.File // PENTING: Untuk FileProvider
 
+/**
+ * Activity untuk menampilkan detail dari sebuah laporan stock opname.
+ *
+ * Activity ini bertanggung jawab untuk:
+ * - Menampilkan header statistik dari laporan yang dipilih.
+ * - Menampilkan daftar item yang termasuk dalam laporan tersebut.
+ * - Memungkinkan pengguna untuk memfilter item di dalam laporan.
+ * - Menyediakan fungsionalitas untuk mengekspor data laporan.
+ *
+ * @property binding Objek view binding untuk layout `activity_report_detail`.
+ * @property currentReportId ID dari laporan yang sedang ditampilkan.
+ * @property currentReportSessionName Nama sesi dari laporan yang sedang ditampilkan.
+ * @property reportItemAdapter Adapter untuk RecyclerView yang menampilkan item-item laporan.
+ * @property filterActivityLauncher Launcher untuk memulai [FilterActivity] dan menangani hasilnya.
+ * @property reportDetailViewModel ViewModel yang menangani logika bisnis untuk detail laporan.
+ */
 class ReportDetailActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityReportDetailBinding
@@ -60,6 +76,10 @@ class ReportDetailActivity : AppCompatActivity() {
         private const val TAG = "ReportDetailActivity"
     }
 
+    /**
+     * Dipanggil saat activity pertama kali dibuat.
+     * @param savedInstanceState Jika activity dibuat ulang, bundle ini berisi data yang terakhir disimpan.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityReportDetailBinding.inflate(layoutInflater)
@@ -81,11 +101,21 @@ class ReportDetailActivity : AppCompatActivity() {
         loadReportHeaderDetails()
     }
 
+    /**
+     * Membuat menu options di toolbar.
+     * @param menu Menu yang akan di-inflate.
+     * @return `true` agar menu ditampilkan.
+     */
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.report_detail_menu, menu)
         return true
     }
 
+    /**
+     * Menangani aksi ketika item menu di toolbar dipilih.
+     * @param item Item menu yang dipilih.
+     * @return `true` jika aksi telah ditangani.
+     */
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.action_export_found_items_txt -> {
@@ -101,6 +131,9 @@ class ReportDetailActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menginisialisasi dan mengatur toolbar untuk activity.
+     */
     private fun setupToolbar() {
         setSupportActionBar(binding.toolbarReportDetail)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -110,6 +143,9 @@ class ReportDetailActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menginisialisasi RecyclerView, adapter, dan layout manager.
+     */
     private fun setupRecyclerView() {
         reportItemAdapter = ReportItemAdapter { wrapper ->
             Toast.makeText(this, "Item: ${wrapper.bookMaster.title ?: wrapper.bookMaster.itemCode}", Toast.LENGTH_SHORT).show()
@@ -121,12 +157,18 @@ class ReportDetailActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Mengatur listener untuk tombol-tombol di UI.
+     */
     private fun setupButtonListeners() {
         binding.buttonShowFilterPageReportDetail.setOnClickListener {
             openFilterPageForReport()
         }
     }
 
+    /**
+     * Mengamati semua LiveData dan Flow dari [reportDetailViewModel] untuk memperbarui UI.
+     */
     private fun observeViewModel() {
         lifecycleScope.launch {
             reportDetailViewModel.filteredReportDisplayItems.collectLatest { displayItems ->
@@ -181,10 +223,6 @@ class ReportDetailActivity : AppCompatActivity() {
                         state.message?.let {
                             Toast.makeText(this@ReportDetailActivity, it, Toast.LENGTH_LONG).show()
                         }
-                        // Jika ViewModel mengirimkan URI atau path file di state Success:
-                        // (state as? ReportDetailGlobalState.FileExportSuccess)?.fileUri?.let { uri -> // Jika Anda membuat state khusus
-                        //      openExportedFile(uri)
-                        // }
                         reportDetailViewModel.clearExportState()
                     }
                 }
@@ -198,10 +236,12 @@ class ReportDetailActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Memuat detail header laporan dari database dan menampilkannya di UI.
+     */
     private fun loadReportHeaderDetails() {
         lifecycleScope.launch {
             try {
-                // Menggunakan fungsi dari ViewModel
                 val report = reportDetailViewModel.getReportHeaderDetails(currentReportId)
                 if (report != null) {
                     currentReportSessionName = report.reportName
@@ -229,16 +269,21 @@ class ReportDetailActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Membuka halaman filter ([FilterActivity]) untuk memfilter item dalam laporan ini.
+     */
     private fun openFilterPageForReport() {
         val intent = Intent(this, FilterActivity::class.java)
         val currentCriteria = reportDetailViewModel.currentReportFilterCriteria.value
         Log.d(TAG, "Membuka filter page dengan kriteria saat ini: $currentCriteria")
         intent.putExtra(FilterActivity.EXTRA_CURRENT_FILTER_CRITERIA, currentCriteria)
-        // Menggunakan konstanta yang sudah didefinisikan di FilterActivity
         intent.putExtra(FilterActivity.EXTRA_CONTEXT_USAGE, FilterActivity.CONTEXT_REPORT_DETAIL)
         filterActivityLauncher.launch(intent)
     }
 
+    /**
+     * Memperbarui view yang menampilkan informasi tentang filter yang sedang aktif.
+     */
     private fun updateActiveFilterInfo() {
         val filterDescription = reportDetailViewModel.buildActiveFilterDescription()
         if (filterDescription != null) {
@@ -250,6 +295,11 @@ class ReportDetailActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Memperbarui visibilitas dari view yang menandakan daftar kosong.
+     * @param isEmpty `true` jika daftar item kosong.
+     * @param customMessage Pesan kustom untuk ditampilkan saat daftar kosong.
+     */
     private fun updateEmptyStateView(isEmpty: Boolean, customMessage: String? = null) {
         if (isEmpty) {
             binding.recyclerViewReportItems.visibility = View.GONE
@@ -266,6 +316,10 @@ class ReportDetailActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Membuka file yang telah diekspor menggunakan aplikasi yang sesuai di perangkat.
+     * @param fileUri URI dari file yang akan dibuka.
+     */
     private fun openExportedFile(fileUri: Uri) {
         try {
             val authority = "${applicationContext.packageName}.provider"
@@ -289,4 +343,3 @@ class ReportDetailActivity : AppCompatActivity() {
         }
     }
 }
-

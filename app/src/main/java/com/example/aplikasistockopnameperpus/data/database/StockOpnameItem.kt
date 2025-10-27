@@ -4,30 +4,46 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 
+/**
+ * Merepresentasikan satu item yang tercatat dalam sebuah sesi (laporan) stock opname.
+ *
+ * Entitas ini adalah "snapshot" dari status sebuah item pada saat sesi opname disimpan.
+ * Ini digunakan untuk mencatat setiap tag yang dipindai (atau yang tidak dipindai) dalam konteks
+ * sebuah [StockOpnameReport].
+ *
+ * @property reportId ID dari laporan ([StockOpnameReport]) induk. Bagian dari composite primary key.
+ * @property rfidTagHexScanned EPC dari tag RFID yang dipindai. Bagian dari composite primary key.
+ * @property tidScanned TID dari tag RFID yang dipindai, jika tersedia.
+ * @property itemCodeMaster Kode item dari data master ([BookMaster]) yang cocok dengan tag ini. Bisa null jika ini tag asing.
+ * @property titleMaster Judul dari data master ([BookMaster]) yang cocok. Bisa null jika ini tag asing.
+ * @property scanTimestamp Waktu (dalam milidetik) saat item ini dipindai atau statusnya dicatat.
+ * @property status Status akhir dari item ini dalam laporan (misalnya, "FOUND", "MISSING", "NEW_ITEM").
+ * @property actualLocationIfDifferent Lokasi aktual tempat item ini dipindai jika berbeda dari lokasi yang diharapkan.
+ * @property expectedLocationMaster Lokasi yang diharapkan dari item ini berdasarkan data master.
+ * @property isNewOrUnexpectedItem Menandakan `true` jika item ini adalah item baru atau tidak terduga yang tidak ada di master data awal.
+ */
 @Entity(
     tableName = "stock_opname_items",
-    primaryKeys = ["reportId", "rfidTagHexScanned"], // Kombinasi unik
+    primaryKeys = ["reportId", "rfidTagHexScanned"], // Kunci utama komposit
     foreignKeys = [
         ForeignKey(
             entity = StockOpnameReport::class,
             parentColumns = ["reportId"],
             childColumns = ["reportId"],
-            onDelete = ForeignKey.CASCADE // Jika report dihapus, item terkait juga dihapus
+            onDelete = ForeignKey.CASCADE // Jika laporan dihapus, item-itemnya juga ikut terhapus.
         )
-        // Anda bisa juga menambahkan ForeignKey ke BookMaster jika rfidTagHexScanned harus selalu merujuk ke master
-        // Namun, ini bisa jadi rumit jika ada tag asing. Pertimbangkan kasusnya.
     ],
     indices = [Index(value = ["reportId"]), Index(value = ["rfidTagHexScanned"])]
 )
 data class StockOpnameItem(
-    var reportId: Long, // Foreign key ke StockOpnameReport
-    val rfidTagHexScanned: String, // EPC dari tag yang benar-benar di-scan
-    val tidScanned: String? = null, // TID dari tag yang di-scan
-    val itemCodeMaster: String?, // Kode item dari master jika cocok, null jika tag asing
-    val titleMaster: String?,    // Judul dari master jika cocok
+    var reportId: Long,
+    val rfidTagHexScanned: String,
+    val tidScanned: String? = null,
+    val itemCodeMaster: String?,
+    val titleMaster: String?,
     val scanTimestamp: Long,
-    val status: String, // Misal: "DITEMUKAN_MASTER", "TIDAK_DITEMUKAN_DI_MASTER" (tag asing), "MASTER_TIDAK_TERSCAN"
-    val actualLocationIfDifferent: String? = null, // Jika lokasi berbeda dari master
-    val expectedLocationMaster: String? = null, // Jika lokasi berbeda dari master
-    val isNewOrUnexpectedItem: Boolean = false // Jika ditemukan baru atau tidak
+    val status: String,
+    val actualLocationIfDifferent: String? = null,
+    val expectedLocationMaster: String? = null,
+    val isNewOrUnexpectedItem: Boolean = false
 )

@@ -17,10 +17,17 @@ import com.example.aplikasistockopnameperpus.interfaces.PhysicalTriggerListener 
 import com.example.aplikasistockopnameperpus.viewmodel.ReadWriteTagViewModel
 import com.google.android.material.tabs.TabLayoutMediator
 
+/**
+ * Activity yang menjadi host untuk [ReadTagFragment] dan [WriteTagFragment].
+ *
+ * Menggunakan ViewPager2 dan TabLayout untuk navigasi antar fragment.
+ * Bertanggung jawab untuk mendelegasikan event penekanan tombol fisik (trigger)
+ * ke fragment yang sedang aktif.
+ */
 class ReadWriteTagActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityReadWriteTagBinding
-    private val viewModel: ReadWriteTagViewModel by viewModels() // ViewModel sudah benar
+    private val viewModel: ReadWriteTagViewModel by viewModels()
 
     private val TRIGGER_KEY_MAIN = 293
     private val TRIGGER_KEY_BACKUP = 139
@@ -32,6 +39,7 @@ class ReadWriteTagActivity : AppCompatActivity() {
         )
     }
 
+    /** Menyimpan referensi ke fragment yang aktif saat ini yang mengimplementasikan [PhysicalTriggerListener]. */
     private var currentActiveFragment: PhysicalTriggerListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,105 +55,77 @@ class ReadWriteTagActivity : AppCompatActivity() {
         }
 
         setupViewPagerAndTabs()
-        observeViewModelGlobalStates() // Ganti nama fungsi observasi
+        observeViewModelGlobalStates()
     }
 
+    /**
+     * Menangani event penekanan tombol.
+     * Jika tombol trigger fisik ditekan, event akan diteruskan ke fragment yang aktif.
+     */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (event == null) return super.onKeyDown(keyCode, event)
 
         if (keyCode == TRIGGER_KEY_MAIN || keyCode == TRIGGER_KEY_BACKUP) {
             if (event.repeatCount == 0) {
-                Log.d("ReadWriteTagActivity", "Tombol fisik ditekan (keyCode: $keyCode), mendelegasikan ke fragment aktif: ${currentActiveFragment?.javaClass?.simpleName}")
+                Log.d("ReadWriteTagActivity", "Tombol fisik ditekan, mendelegasikan ke fragment: ${currentActiveFragment?.javaClass?.simpleName}")
                 currentActiveFragment?.onPhysicalTriggerPressed()
-                    ?: Log.w("ReadWriteTagActivity", "Tidak ada PhysicalTriggerListener aktif untuk menangani tombol fisik.")
             }
             return true
         }
         return super.onKeyDown(keyCode, event)
     }
 
+    /** Menginisialisasi ViewPager2 dan TabLayout. */
     private fun setupViewPagerAndTabs() {
         val adapter = ViewPagerAdapter(this)
         binding.viewPagerReadWrite.adapter = adapter
 
-        binding.viewPagerReadWrite.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) {
-                super.onPageSelected(position)
-                // Logika untuk set currentActiveFragment akan dihandle oleh onResume dari masing-masing Fragment.
-                // Log.d("ReadWriteTagActivity", "Tab dipilih, posisi: $position. currentActiveFragment akan di-set oleh Fragment.")
-            }
-        })
-
         TabLayoutMediator(binding.tabLayoutReadWrite, binding.viewPagerReadWrite) { tab, position ->
             tab.text = tabTitles[position]
-            val contentDescriptionPrefix = getString(R.string.tab_description_prefix)
-            tab.contentDescription = "$contentDescriptionPrefix ${tabTitles[position]}"
         }.attach()
     }
 
+    /**
+     * Mengatur fragment mana yang saat ini aktif untuk menerima event trigger fisik.
+     * Dipanggil oleh `onResume` dari setiap fragment.
+     * @param listener Fragment yang akan menerima event.
+     */
     fun setActiveTriggerListener(listener: PhysicalTriggerListener?) {
         currentActiveFragment = listener
         Log.d("ReadWriteTagActivity", "Active trigger listener diubah menjadi: ${listener?.javaClass?.simpleName}")
     }
 
+    /** Mengamati LiveData global dari ViewModel. */
     private fun observeViewModelGlobalStates() {
-        // Mengamati status kesiapan reader dari ViewModel
         viewModel.isReaderReady.observe(this) { isReady ->
             Log.i("ReadWriteTagActivity", "Status Reader dari ViewModel: ${if (isReady) "Siap" else "Tidak Siap"}")
             if (!isReady) {
-                // Anda bisa menampilkan pesan global di sini jika reader tiba-tiba terputus
-                // Namun, Fragment juga akan menangani error jika operasi gagal karena reader tidak siap.
-                // Contoh: Toast.makeText(this, getString(R.string.reader_not_connected_warning_activity), Toast.LENGTH_LONG).show()
+                // Opsi: Tampilkan pesan global jika reader terputus
             }
         }
-
-        // Mengamati error umum dari operasi baca atau SDK
-        // Fragment ReadTagFragment akan mengobservasi _readError secara lebih spesifik.
-        // Activity bisa mengobservasi error yang lebih umum atau yang tidak ditangani Fragment.
-        // Untuk sekarang, kita biarkan Fragment yang menangani _readError spesifiknya.
-        // Jika Anda memiliki error global yang ingin ditampilkan di Activity:
-        // viewModel.readError.observe(this) { errorMessage ->
-        //     errorMessage?.let {
-        //         Toast.makeText(this, "Global Read Error: $it", Toast.LENGTH_LONG).show()
-        //         // Pertimbangkan untuk memanggil fungsi di ViewModel untuk clear error ini
-        //         // setelah ditampilkan agar tidak muncul berulang kali.
-        //         // viewModel.clearGlobalError() // Contoh
-        //     }
-        // }
-
-        // Mengamati status loading umum jika diperlukan di Activity
-        // Biasanya, Fragment akan mengelola ProgressBar masing-masing.
-        // viewModel.isLoading.observe(this) { isLoading ->
-        //     Log.d("ReadWriteTagActivity", "ViewModel isLoading: $isLoading")
-        //     // Update UI Activity jika ada ProgressBar global
-        //     // binding.globalProgressBar.visibility = if (isLoading) View.VISIBLE else View.GONE
-        // }
     }
 
     override fun onPause() {
         super.onPause()
-        Log.d("ReadWriteTagActivity", "onPause, memanggil viewModel.stopContinuousReading()")
-        // Memastikan pembacaan kontinu dihentikan jika Activity di-pause
+        // Memastikan pembacaan kontinu berhenti saat activity dijeda.
         viewModel.stopContinuousReading()
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        Log.d("ReadWriteTagActivity", "onDestroy.")
-        // ViewModel.onCleared() akan menangani pembersihan listener SDK.
+        // Pembersihan listener SDK ditangani di onCleared() ViewModel.
     }
 
+    /** Adapter internal untuk ViewPager2. */
     private inner class ViewPagerAdapter(activity: AppCompatActivity) : FragmentStateAdapter(activity) {
         override fun getItemCount(): Int = tabTitles.size
 
         override fun createFragment(position: Int): Fragment {
-            Log.d("ViewPagerAdapter", "Membuat fragment untuk posisi: $position")
             return when (position) {
                 0 -> ReadTagFragment.newInstance()
                 1 -> WriteTagFragment.newInstance()
-                else -> throw IllegalStateException("Posisi tab tidak valid: $position berdasarkan judul ${tabTitles.joinToString()}")
+                else -> throw IllegalStateException("Posisi tab tidak valid: $position")
             }
         }
     }
 }
-

@@ -8,20 +8,40 @@ import com.example.aplikasistockopnameperpus.util.Constants
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.InputStream
-import java.io.IOException // Pastikan ini diimpor jika ada operasi I/O yang bisa melemparnya
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 
-class TxtFileParser(private val delimiter: Char = ',') : FileParser { // Default delimiter koma
+/**
+ * Implementasi [FileParser] untuk file teks biasa (TXT) yang menggunakan delimiter.
+ *
+ * Kelas ini membaca file baris per baris dan memisahkan data di setiap baris menggunakan
+ * delimiter yang ditentukan. Diharapkan baris pertama adalah header.
+ *
+ * @property delimiter Karakter yang digunakan untuk memisahkan kolom dalam file.
+ */
+class TxtFileParser(private val delimiter: Char = ',') : FileParser {
 
     companion object {
         private const val TAG = "TxtFileParser"
     }
 
+    /**
+     * Mendapatkan indeks kolom dari baris header.
+     * @param headerLine String yang berisi seluruh baris header.
+     * @param columnName Nama kolom yang dicari.
+     * @return Indeks kolom (berbasis 0), atau -1 jika tidak ditemukan.
+     */
     private fun getColumnIndex(headerLine: String, columnName: String): Int {
-        // Menggunakan delimiter yang dikonfigurasi
         return headerLine.split(delimiter).indexOfFirst { it.trim().equals(columnName, ignoreCase = true) }
     }
 
+    /**
+     * Mem-parsing [InputStream] dari file TXT.
+     *
+     * @param inputStream Stream dari file TXT.
+     * @param onProgress Callback untuk melaporkan kemajuan (jumlah baris yang diproses).
+     * @return [ParseResult] yang berisi daftar [BookMaster] dan peringatan, atau error jika gagal.
+     */
     override suspend fun parse(inputStream: InputStream, onProgress: ((Int) -> Unit)?): ParseResult {
         return withContext(Dispatchers.IO) {
             val books = mutableListOf<BookMaster>()
@@ -29,20 +49,18 @@ class TxtFileParser(private val delimiter: Char = ',') : FileParser { // Default
             var processedLineCount = 0
 
             try {
-                // Menggunakan bufferedReader dengan charset yang sesuai, UTF-8 adalah pilihan yang baik
                 inputStream.bufferedReader(StandardCharsets.UTF_8).useLines { lines ->
                     val lineIterator = lines.iterator()
 
                     if (!lineIterator.hasNext()) {
-                        warnings.add("File TXT/Plain Text kosong.")
-                        return@useLines // Keluar dari useLines, akan lanjut ke return Success di bawah
+                        warnings.add("File TXT kosong.")
+                        return@useLines
                     }
 
                     val headerLine = lineIterator.next()
                     processedLineCount++
                     onProgress?.invoke(processedLineCount)
 
-                    // Dapatkan indeks kolom berdasarkan nama header dari Constants
                     val itemCodeIdx = getColumnIndex(headerLine, Constants.SlimsCsvHeaders.ITEM_CODE)
                     val titleIdx = getColumnIndex(headerLine, Constants.SlimsCsvHeaders.TITLE)
                     val callNumberIdx = getColumnIndex(headerLine, Constants.SlimsCsvHeaders.CALL_NUMBER)
@@ -61,29 +79,27 @@ class TxtFileParser(private val delimiter: Char = ',') : FileParser { // Default
                     val lastUpdateIdx = getColumnIndex(headerLine, Constants.SlimsCsvHeaders.LAST_UPDATE)
 
                     if (itemCodeIdx == -1 || titleIdx == -1) {
-                        Log.e(TAG, "Header '${Constants.SlimsCsvHeaders.ITEM_CODE}' atau '${Constants.SlimsCsvHeaders.TITLE}' tidak ditemukan di file TXT.")
-                        // Menggunakan pesan yang lebih spesifik jika ada
+                        Log.e(TAG, "Header wajib tidak ditemukan di file TXT.")
                         return@withContext ParseResult.InvalidFormat("Header wajib '${Constants.SlimsCsvHeaders.ITEM_CODE}' atau '${Constants.SlimsCsvHeaders.TITLE}' tidak ditemukan.")
                     }
 
-                    var currentDataLineNumber = 1 // Nomor baris data setelah header
+                    var currentDataLineNumber = 1
                     lineIterator.forEach { line ->
                         processedLineCount++
                         currentDataLineNumber++
                         onProgress?.invoke(processedLineCount)
 
-                        // Menggunakan delimiter yang dikonfigurasi
                         val tokens = line.split(delimiter)
                         try {
                             val itemCode = tokens.getOrNull(itemCodeIdx)?.trim()
                             val title = tokens.getOrNull(titleIdx)?.trim()
 
                             if (itemCode.isNullOrBlank()) {
-                                warnings.add("Baris ${currentDataLineNumber}: Dilewati karena '${Constants.SlimsCsvHeaders.ITEM_CODE}' kosong atau hanya spasi.")
-                                return@forEach // Lanjut ke baris berikutnya
+                                warnings.add("Baris ${currentDataLineNumber}: Dilewati karena '${Constants.SlimsCsvHeaders.ITEM_CODE}' kosong.")
+                                return@forEach
                             }
                             if (title.isNullOrBlank()) {
-                                warnings.add("Baris ${currentDataLineNumber} (Item Code: $itemCode): '${Constants.SlimsCsvHeaders.TITLE}' kosong atau hanya spasi, tetap diimpor dengan judul kosong.")
+                                warnings.add("Baris ${currentDataLineNumber} (Item Code: $itemCode): '${Constants.SlimsCsvHeaders.TITLE}' kosong.")
                             }
 
                             val rfidHex = itemCode.toEPC96Hex()
@@ -93,7 +109,7 @@ class TxtFileParser(private val delimiter: Char = ',') : FileParser { // Default
                                     itemCode = itemCode,
                                     title = title ?: "",
                                     rfidTagHex = rfidHex,
-                                    tid = null, // Sesuaikan jika ada kolom TID di file TXT
+                                    tid = null,
                                     callNumber = tokens.getOrNull(callNumberIdx)?.trim()?.takeIf { it.isNotEmpty() && it.lowercase() != "nan" },
                                     collectionType = tokens.getOrNull(collTypeNameIdx)?.trim()?.takeIf { it.isNotEmpty() },
                                     inventoryCode = tokens.getOrNull(inventoryCodeIdx)?.trim()?.takeIf { it.isNotEmpty() },
@@ -108,21 +124,20 @@ class TxtFileParser(private val delimiter: Char = ',') : FileParser { // Default
                                     invoiceDate = tokens.getOrNull(invoiceDateIdx)?.trim()?.takeIf { it.isNotEmpty() },
                                     inputDate = tokens.getOrNull(inputDateIdx)?.trim()?.takeIf { it.isNotEmpty() },
                                     lastUpdate = tokens.getOrNull(lastUpdateIdx)?.trim()?.takeIf { it.isNotEmpty() },
-                                    pairingStatus = PairingStatus.NOT_PAIRED // Default status
+                                    pairingStatus = PairingStatus.NOT_PAIRED
                                 )
                             )
                         } catch (e: IndexOutOfBoundsException) {
-                            warnings.add("Baris ${currentDataLineNumber}: Dilewati karena format kolom tidak sesuai (kurang kolom dari yang diharapkan berdasarkan delimiter '${delimiter}'). Isi baris: $line")
+                            warnings.add("Baris ${currentDataLineNumber}: Dilewati karena format kolom tidak sesuai. Isi baris: $line")
                             Log.w(TAG, "Baris ${currentDataLineNumber}: IndexOutOfBounds - $line", e)
                         } catch (e: Exception) {
                             warnings.add("Baris ${currentDataLineNumber}: Error saat parsing baris '$line'. Pesan: ${e.message}")
                             Log.e(TAG, "Baris ${currentDataLineNumber}: Generic error - $line", e)
                         }
                     }
-                } // Akhir dari useLines
+                }
                 ParseResult.Success(books, warnings)
             } catch (e: IOException) {
-                // Ini bisa terjadi jika ada masalah saat membaca stream
                 Log.e(TAG, "Error I/O saat parsing file TXT: ${e.message}", e)
                 ParseResult.Error("Gagal memproses file TXT karena masalah I/O: ${e.message}")
             } catch (e: Exception) {

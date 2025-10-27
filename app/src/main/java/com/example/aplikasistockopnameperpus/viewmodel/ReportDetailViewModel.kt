@@ -30,30 +30,63 @@ import java.util.Date
 import java.util.Locale
 
 // UI State untuk proses global di ReportDetailActivity
+/**
+ * Kelas tersegel yang merepresentasikan state global untuk proses di [ReportDetailActivity],
+ * seperti proses loading daftar atau ekspor data.
+ */
 sealed class ReportDetailGlobalState {
+    /** State awal atau setelah operasi selesai. */
     data object Idle : ReportDetailGlobalState()
+    /** State saat ada operasi global yang sedang berjalan (misal, loading awal atau ekspor). */
     data object Loading : ReportDetailGlobalState()
+    /** State saat terjadi error. */
     data class Error(val message: String) : ReportDetailGlobalState()
+    /** State saat operasi berhasil, bisa membawa pesan opsional. */
     data class Success(val message: String? = null) : ReportDetailGlobalState()
 }
 
+/**
+ * ViewModel untuk `ReportDetailActivity`.
+ *
+ * Bertanggung jawab untuk memuat, memfilter, dan mengelola tampilan item-item
+ * dari sebuah laporan stock opname yang spesifik. Juga menangani logika untuk
+ * mengekspor data yang difilter.
+ *
+ * @param application Instance [Application] untuk mengakses konteks dan singleton.
+ * @param reportId ID dari laporan yang detailnya akan ditampilkan.
+ */
 class ReportDetailViewModel(
     application: Application,
     val reportId: Long
 ) : AndroidViewModel(application) {
 
+    /** Dependensi untuk mengakses data dari database. */
     private val bookRepository: BookRepository = (application as MyApplication).bookRepository
 
+    /** [StateFlow] privat untuk merepresentasikan state global dari list (loading, error, idle). */
     private val _globalListState = MutableStateFlow<ReportDetailGlobalState>(ReportDetailGlobalState.Idle)
+    /** [StateFlow] publik yang diekspos ke UI untuk merepresentasikan state loading/error list. */
     val globalListState: StateFlow<ReportDetailGlobalState> = _globalListState.asStateFlow()
 
+    /** [StateFlow] privat yang menyimpan kriteria filter saat ini untuk item laporan. */
     private val _currentReportFilterCriteria = MutableStateFlow(FilterCriteria())
+    /** [StateFlow] publik untuk kriteria filter saat ini. */
     val currentReportFilterCriteria: StateFlow<FilterCriteria> = _currentReportFilterCriteria.asStateFlow()
 
+    /**
+     * Mengambil detail header dari sebuah laporan berdasarkan ID-nya.
+     * @param reportId ID dari laporan yang akan diambil.
+     * @return Objek [com.example.aplikasistockopnameperpus.data.database.StockOpnameReport] atau null jika tidak ditemukan.
+     */
     suspend fun getReportHeaderDetails(reportId: Long): com.example.aplikasistockopnameperpus.data.database.StockOpnameReport? {
         return bookRepository.getReportById(reportId)
     }
 
+    /**
+     * [StateFlow] yang secara reaktif menyediakan daftar item laporan yang siap ditampilkan.
+     * Flow ini akan otomatis memancarkan data baru setiap kali `_currentReportFilterCriteria` berubah,
+     * mengambil data dari repository, dan mengubahnya menjadi [BookMasterDisplayWrapper].
+     */
     val filteredReportDisplayItems: StateFlow<List<BookMasterDisplayWrapper>> = _currentReportFilterCriteria
         .debounce(300)
         .flatMapLatest { criteria ->
@@ -93,11 +126,20 @@ class ReportDetailViewModel(
         Log.d("ReportDetailVM", "ViewModel initialized for reportId: $reportId")
     }
 
+    /**
+     * Menerapkan kriteria filter baru. Memperbarui `_currentReportFilterCriteria` akan secara otomatis
+     * memicu `filteredReportDisplayItems` untuk memuat ulang data.
+     * @param newCriteria Objek [FilterCriteria] baru yang akan diterapkan.
+     */
     fun applyFilterToReportItems(newCriteria: FilterCriteria) {
         Log.d("ReportDetailVM", "Applying new filter criteria: $newCriteria")
         _currentReportFilterCriteria.value = newCriteria
     }
 
+    /**
+     * Membuat deskripsi teks yang mudah dibaca dari kriteria filter yang sedang aktif.
+     * @return String yang merangkum filter aktif, atau null jika tidak ada filter.
+     */
     fun buildActiveFilterDescription(): String? {
         val criteria = _currentReportFilterCriteria.value
         if (criteria == FilterCriteria()) return null
@@ -115,6 +157,13 @@ class ReportDetailViewModel(
         return if (filters.isEmpty()) null else context.getString(R.string.filter_desc_active_prefix, filters.joinToString(", "))
     }
 
+    /**
+     * Mengubah objek [ReportItemData] (gabungan data laporan dan master) menjadi [BookMasterDisplayWrapper]
+     * yang siap ditampilkan di UI.
+     * @param data Objek [ReportItemData] dari repository.
+     * @param context Konteks aplikasi untuk mengakses resource.
+     * @return Objek [BookMasterDisplayWrapper] yang sudah diformat.
+     */
     private fun mapReportItemDataToDisplayWrapper(
         data: ReportItemData,
         context: Context
@@ -220,9 +269,16 @@ class ReportDetailViewModel(
         )
     }
 
+    /** [StateFlow] privat untuk merepresentasikan state proses ekspor ke TXT. */
     private val _exportTxtState = MutableStateFlow<ReportDetailGlobalState>(ReportDetailGlobalState.Idle)
+    /** [StateFlow] publik yang diekspos ke UI untuk memberikan feedback saat proses ekspor TXT. */
     val exportTxtState: StateFlow<ReportDetailGlobalState> = _exportTxtState.asStateFlow()
 
+    /**
+     * Mengekspor `itemCode` dari item yang sedang ditampilkan (sudah difilter) ke sebuah file .txt.
+     * Proses ini berjalan secara asinkron dan memberikan feedback melalui [exportTxtState].
+     * @param baseFileName Nama dasar untuk file yang akan diekspor (misalnya, nama laporan).
+     */
     fun exportFilteredItemCodesToTxt(baseFileName: String) {
         val currentDisplayItems = filteredReportDisplayItems.value
         if (currentDisplayItems.isEmpty()) {
@@ -256,7 +312,14 @@ class ReportDetailViewModel(
     }
 
 
-
+    /**
+     * Menulis konten teks ke sebuah file di direktori Downloads.
+     * Berjalan di background thread ([Dispatchers.IO]).
+     * @param context Konteks aplikasi.
+     * @param fileName Nama file tujuan.
+     * @param content Isi teks yang akan ditulis.
+     * @return [Uri] dari file yang berhasil dibuat, atau null jika gagal.
+     */
     private suspend fun writeTextToFile(context: Application, fileName: String, content: String): Uri? {
         return withContext(Dispatchers.IO) {
             val exportDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
@@ -278,6 +341,10 @@ class ReportDetailViewModel(
         }
     }
 
+    /**
+     * Mereset state ekspor kembali ke [ReportDetailGlobalState.Idle].
+     * Biasanya dipanggil oleh UI setelah menampilkan pesan sukses atau error.
+     */
     fun clearExportState() {
         if (_exportTxtState.value !is ReportDetailGlobalState.Idle && _exportTxtState.value !is ReportDetailGlobalState.Loading) {
             _exportTxtState.value = ReportDetailGlobalState.Idle

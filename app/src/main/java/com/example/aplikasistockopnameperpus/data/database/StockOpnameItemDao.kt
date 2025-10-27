@@ -4,20 +4,55 @@ import androidx.room.*
 import com.example.aplikasistockopnameperpus.data.model.ReportItemData // PASTIKAN IMPORT DTO ANDA
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * Data Access Object (DAO) untuk entitas [StockOpnameItem].
+ *
+ * Antarmuka ini mendefinisikan metode untuk mengakses data dalam tabel `stock_opname_items`.
+ */
 @Dao
 interface StockOpnameItemDao {
+
+    /**
+     * Menyisipkan atau mengganti daftar item laporan ke dalam database.
+     * @param items Daftar [StockOpnameItem] yang akan disisipkan.
+     */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAllItems(items: List<StockOpnameItem>)
 
+    /**
+     * Menyisipkan atau memperbarui satu item laporan.
+     * @param item [StockOpnameItem] yang akan disisipkan atau diperbarui.
+     */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdateItem(item: StockOpnameItem)
 
+    /**
+     * Mendapatkan semua item untuk sebuah laporan sebagai [Flow].
+     * @param reportId ID dari laporan.
+     * @return [Flow] yang berisi daftar [StockOpnameItem].
+     */
     @Query("SELECT * FROM stock_opname_items WHERE reportId = :reportId")
     fun getItemsForReportFlow(reportId: Long): Flow<List<StockOpnameItem>>
 
+    /**
+     * Mendapatkan semua item untuk sebuah laporan sebagai [List].
+     * @param reportId ID dari laporan.
+     * @return Daftar [StockOpnameItem].
+     */
     @Query("SELECT * FROM stock_opname_items WHERE reportId = :reportId")
     suspend fun getItemsForReportList(reportId: Long): List<StockOpnameItem>
 
+    /**
+     * Mendapatkan item laporan yang telah difilter sebagai [Flow].
+     * @param reportId ID laporan yang itemnya akan difilter.
+     * @param statusQuery Filter berdasarkan status.
+     * @param titleQuery Filter berdasarkan judul.
+     * @param itemCodeQuery Filter berdasarkan kode item.
+     * @param locationQuery Filter berdasarkan lokasi.
+     * @param epcQuery Filter berdasarkan EPC.
+     * @param isNewOrUnexpectedFilter Filter untuk item baru/tak terduga.
+     * @return [Flow] yang berisi daftar [StockOpnameItem] yang cocok.
+     */
     @Query("""
             SELECT * FROM stock_opname_items
             WHERE reportId = :reportId AND
@@ -27,7 +62,7 @@ interface StockOpnameItemDao {
                 (:locationQuery IS NULL OR (expectedLocationMaster LIKE '%' || :locationQuery || '%' OR actualLocationIfDifferent LIKE '%' || :locationQuery || '%')) AND
                 (:epcQuery IS NULL OR rfidTagHexScanned LIKE '%' || :epcQuery || '%') AND
                 (:isNewOrUnexpectedFilter IS NULL OR
-                    (isNewOrUnexpectedItem = :isNewOrUnexpectedFilter) -- Perbaikan untuk boolean
+                    (isNewOrUnexpectedItem = :isNewOrUnexpectedFilter)
                 )
             ORDER BY titleMaster ASC
         """)
@@ -41,8 +76,19 @@ interface StockOpnameItemDao {
         isNewOrUnexpectedFilter: Boolean?
     ): Flow<List<StockOpnameItem>>
 
-
-    // Di dalam interface StockOpnameItemDao
+    /**
+     * Mendapatkan data item laporan yang telah difilter, digabungkan dengan detail dari master buku, sebagai [Flow].
+     * @param reportId ID laporan.
+     * @param statusQuery Filter status.
+     * @param titleQuery Filter judul.
+     * @param itemCodeQuery Filter kode item.
+     * @param locationQuery Filter lokasi.
+     * @param epcQuery Filter EPC.
+     * @param isNewOrUnexpectedFilter Filter item baru/tak terduga.
+     * @param scanStartDateMillis Filter tanggal mulai pemindaian.
+     * @param scanEndDateMillis Filter tanggal akhir pemindaian.
+     * @return [Flow] yang berisi daftar [ReportItemData].
+     */
     @Transaction
     @Query("SELECT " +
             "soi.reportId AS soi_reportId, " +
@@ -84,7 +130,6 @@ interface StockOpnameItemDao {
             "FROM stock_opname_items soi " +
             "LEFT JOIN book_master bm ON soi.itemCodeMaster = bm.itemCode " +
             "WHERE soi.reportId = :reportId " + // Filter utama berdasarkan reportId
-            // --- AWAL PENAMBAHAN FILTER ---
             "AND (:statusQuery IS NULL OR soi.status LIKE '%' || :statusQuery || '%') " +                 // Filter status dari StockOpnameItem
             "AND (:titleQuery IS NULL OR bm.title LIKE '%' || :titleQuery || '%') " +                     // Filter judul dari BookMaster
             "AND (:itemCodeQuery IS NULL OR bm.itemCode LIKE '%' || :itemCodeQuery || '%') " +             // Filter kode item dari BookMaster
@@ -93,7 +138,6 @@ interface StockOpnameItemDao {
             "AND (:isNewOrUnexpectedFilter IS NULL OR soi.isNewOrUnexpectedItem = :isNewOrUnexpectedFilter) " + // Filter item baru/tak terduga dari StockOpnameItem
             "AND (:scanStartDateMillis IS NULL OR soi.scanTimestamp >= :scanStartDateMillis) " +
             "AND (:scanEndDateMillis IS NULL OR soi.scanTimestamp <= :scanEndDateMillis) " +
-            // --- AKHIR PENAMBAHAN FILTER ---
             "ORDER BY soi_scanTimestamp DESC")
     fun getFilteredReportDataWithDetailsFlow(
         reportId: Long,
@@ -107,4 +151,3 @@ interface StockOpnameItemDao {
         scanEndDateMillis: Long?
     ): Flow<List<ReportItemData>>
 }
-

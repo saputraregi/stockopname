@@ -17,11 +17,33 @@ import androidx.appcompat.app.AppCompatActivity
 import com.example.aplikasistockopnameperpus.databinding.ActivitySetupBinding
 import com.example.aplikasistockopnameperpus.viewmodel.SetupViewModel
 
+/**
+ * Activity untuk mengatur berbagai parameter dari RFID reader.
+ *
+ * Activity ini menyediakan antarmuka untuk:
+ * - Mengatur daya output (power).
+ * - Mengatur frekuensi/region.
+ * - Mengatur frequency hopping.
+ * - Mengatur protokol.
+ * - Mengatur profil RFLink.
+ * - Mengatur memory bank.
+ * - Mengatur session Gen2.
+ * - Mengaktifkan/menonaktifkan fast inventory, TagFocus, dan FastID.
+ * - Melakukan factory reset.
+ *
+ * @property binding Binding untuk layout activity_setup.
+ * @property viewModel ViewModel yang menangani logika bisnis untuk pengaturan.
+ */
 class SetupActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySetupBinding
     private val viewModel: SetupViewModel by viewModels()
 
+    /**
+     * Dipanggil saat activity dibuat.
+     *
+     * @param savedInstanceState State yang disimpan dari instance sebelumnya.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivitySetupBinding.inflate(layoutInflater)
@@ -40,11 +62,19 @@ class SetupActivity : AppCompatActivity() {
         viewModel.loadAllInitialSettings()
     }
 
+    /**
+     * Menangani event tombol navigasi "Up".
+     *
+     * @return `true` jika event ditangani.
+     */
     override fun onSupportNavigateUp(): Boolean {
         onBackPressedDispatcher.onBackPressed()
         return true
     }
 
+    /**
+     * Mengatur listener untuk semua view yang interaktif.
+     */
     private fun setupUIListeners() {
         // --- 1. Output Power ---
         binding.buttonGetPower.setOnClickListener { viewModel.getPower() }
@@ -205,6 +235,9 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Mengamati perubahan pada LiveData di [viewModel].
+     */
     private fun observeViewModel() {
         viewModel.isLoading.observe(this) { isLoading ->
             binding.progressBarSetup?.visibility = if (isLoading) View.VISIBLE else View.GONE
@@ -364,6 +397,13 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Mengatur adapter untuk [AutoCompleteTextView].
+     *
+     * @param T Tipe data dari opsi.
+     * @param autoCompleteTextView View yang akan diatur adapternya.
+     * @param options Daftar opsi yang akan ditampilkan.
+     */
     private fun <T> setSpinnerAdapter(autoCompleteTextView: View?, options: List<T>?) {
         (autoCompleteTextView as? AutoCompleteTextView)?.let { actv ->
             if (options != null) {
@@ -375,6 +415,11 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menampilkan pesan Toast.
+     *
+     * @param message Pesan yang akan ditampilkan.
+     */
     private fun showToast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }

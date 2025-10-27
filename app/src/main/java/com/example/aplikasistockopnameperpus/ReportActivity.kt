@@ -35,6 +35,20 @@ import java.util.Date
 import java.util.Locale
 import android.util.Log
 
+/**
+ * Activity untuk menampilkan daftar laporan stock opname.
+ *
+ * Activity ini memungkinkan pengguna untuk:
+ * - Melihat daftar laporan yang ada.
+ * - Memfilter laporan berdasarkan tanggal dan nama.
+ * - Mengurutkan laporan.
+ * - Menavigasi ke detail laporan.
+ *
+ * @property binding Binding untuk layout activity_report.
+ * @property reportViewModel ViewModel yang menangani logika bisnis untuk laporan.
+ * @property reportAdapter Adapter untuk RecyclerView yang menampilkan daftar laporan.
+ * @property sdf Formatter untuk tanggal.
+ */
 class ReportActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityReportBinding
@@ -43,6 +57,11 @@ class ReportActivity : AppCompatActivity() {
 
     private val sdf = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
 
+    /**
+     * Dipanggil saat activity dibuat.
+     *
+     * @param savedInstanceState State yang disimpan dari instance sebelumnya.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityReportBinding.inflate(layoutInflater)
@@ -54,6 +73,9 @@ class ReportActivity : AppCompatActivity() {
         // setupOptionalLayoutFilters() // Dibiarkan jika Anda tidak punya filter langsung di layout utama
     }
 
+    /**
+     * Mengatur toolbar untuk activity.
+     */
     private fun setupToolbar() {
         setSupportActionBar(binding.toolbarReport)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -63,6 +85,9 @@ class ReportActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Mengatur RecyclerView untuk menampilkan daftar laporan.
+     */
     private fun setupRecyclerView() {
         reportAdapter = ReportAdapter { selectedReport ->
             Toast.makeText(
@@ -85,6 +110,9 @@ class ReportActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Mengamati perubahan pada LiveData di [reportViewModel].
+     */
     private fun observeViewModel() {
         reportViewModel.allStockOpnameReports.observe(this) { reports ->
             if (reports.isNullOrEmpty()) {
@@ -122,7 +150,12 @@ class ReportActivity : AppCompatActivity() {
         }
     }
 
-    // Fungsi untuk menampilkan indikator filter/sort aktif di UI
+    /**
+     * Memperbarui indikator filter dan urutan yang aktif di UI.
+     *
+     * @param filter Kriteria filter saat ini.
+     * @param sortOrder Urutan saat ini.
+     */
     private fun updateActiveFilterSortIndicator(filter: ReportFilterCriteria?, sortOrder: ReportSortOrder) {
         val filterParts = mutableListOf<String>()
         filter?.nameQuery?.takeIf { it.isNotBlank() }?.let {
@@ -166,12 +199,23 @@ class ReportActivity : AppCompatActivity() {
         }
     }
 
-
+    /**
+     * Membuat menu options.
+     *
+     * @param menu Menu yang akan dibuat.
+     * @return `true` jika menu dibuat.
+     */
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_report, menu)
         return true
     }
 
+    /**
+     * Mempersiapkan menu options sebelum ditampilkan.
+     *
+     * @param menu Menu yang akan ditampilkan.
+     * @return `true` jika menu harus ditampilkan.
+     */
     override fun onPrepareOptionsMenu(menu: Menu?): Boolean {
         val currentSort = reportViewModel.currentSortOrder.value
         // Gunakan safe call ?. untuk menghindari NullPointerException jika item tidak ditemukan
@@ -182,6 +226,12 @@ class ReportActivity : AppCompatActivity() {
         return super.onPrepareOptionsMenu(menu)
     }
 
+    /**
+     * Menangani item menu yang dipilih.
+     *
+     * @param item Item menu yang dipilih.
+     * @return `true` jika item ditangani, `false` jika tidak.
+     */
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         // Cek apakah item ada di dalam grup sebelum mencoba mengubah isChecked
         // Ini lebih aman jika ID group_sort_order tidak selalu ada atau jika item bukan bagian dari grup itu
@@ -233,6 +283,9 @@ class ReportActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menampilkan dialog untuk memfilter laporan.
+     */
     private fun showFilterDialog() {
         val dialogView = layoutInflater.inflate(R.layout.dialog_report_filter, null)
         val editTextStartDate = dialogView.findViewById<EditText>(R.id.editText_filter_start_date)

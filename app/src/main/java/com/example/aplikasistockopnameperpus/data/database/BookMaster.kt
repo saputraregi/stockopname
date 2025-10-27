@@ -4,14 +4,42 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.Index
 import java.nio.charset.StandardCharsets
-import java.util.Locale
 
+/**
+ * Entitas yang merepresentasikan data master sebuah buku.
+ * Ini adalah sumber kebenaran (source of truth) untuk setiap item yang ada di perpustakaan.
+ *
+ * @property id Kunci utama (primary key) yang dibuat otomatis.
+ * @property itemCode Kode item unik dari sistem manajemen perpustakaan (misalnya, SLiMS).
+ * @property title Judul buku.
+ * @property callNumber Nomor panggil buku.
+ * @property collectionType Jenis koleksi (misalnya, "Textbook", "Reference").
+ * @property inventoryCode Kode inventaris internal.
+ * @property receivedDate Tanggal buku diterima.
+ * @property locationName Nama lokasi atau rak tempat buku seharusnya berada.
+ * @property orderDate Tanggal pemesanan buku.
+ * @property slimsItemStatus Status item dari SLiMS (misalnya, "Available").
+ * @property siteName Nama situs atau cabang perpustakaan.
+ * @property source Sumber perolehan buku (misalnya, "Pembelian", "Hibah").
+ * @property price Harga buku.
+ * @property priceCurrency Mata uang dari harga buku.
+ * @property invoiceDate Tanggal faktur.
+ * @property inputDate Tanggal data dimasukkan ke sistem.
+ * @property lastUpdate Tanggal data terakhir diperbarui di SLiMS.
+ * @property rfidTagHex Kode EPC dari tag RFID yang dipasangkan dengan buku ini.
+ * @property tid Kode TID dari tag RFID.
+ * @property importTimestamp Waktu (dalam milidetik) saat data ini pertama kali diimpor.
+ * @property pairingTimestamp Waktu (dalam milidetik) saat tag RFID terakhir dipasangkan.
+ * @property pairingStatus Status proses pairing RFID saat ini.
+ * @property lastSeenTimestamp Waktu (dalam milidetik) saat buku ini terakhir kali terdeteksi dalam sesi opname.
+ * @property actualScannedLocation Lokasi aktual tempat buku ini terdeteksi saat opname.
+ * @property opnameStatus Status buku dalam sesi opname saat ini.
+ * @property isNewOrUnexpected Menandakan `true` jika item ini terdeteksi saat opname tetapi tidak ada di master data awal.
+ */
 @Entity(
     tableName = "book_master",
     indices = [
-        Index(value = ["itemCode"], unique = true), // Kode item buku dari SLiMS, harus unik
-        // rfidTagHex mungkin tidak perlu unik jika ada skenario itemCode sama di-pair ke tag berbeda (meski jarang)
-        // Jika itemCode ke rfidTagHex adalah 1-to-1 dan itemCode unik, maka rfidTagHex juga akan unik.
+        Index(value = ["itemCode"], unique = true),
         Index(value = ["rfidTagHex"], unique = true)
     ]
 )
@@ -19,69 +47,66 @@ data class BookMaster(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
 
-    // --- Informasi Utama dari SLiMS (Dipilih dan disesuaikan tipenya) ---
-    val itemCode: String,        // SLiMS: item_code (object -> String)
-    val title: String,           // SLiMS: title (object -> String)
-    val callNumber: String? = null,    // SLiMS: call_number (float64 -> String?)
-    val collectionType: String? = null,// SLiMS: coll_type_name (object -> String?)
-    val inventoryCode: String? = null, // SLiMS: inventory_code (object -> String?)
-    val receivedDate: String? = null,  // SLiMS: received_date (object -> String?, simpan sebagai string apa adanya)
-    val locationName: String?,   // SLiMS: location_name (object -> String?)
-    val orderDate: String? = null,     // SLiMS: order_date (object -> String?, simpan sebagai string apa adanya)
-    val slimsItemStatus: String? = null, // SLiMS: item_status_name (float64 -> String?)
-    val siteName: String? = null,      // SLiMS: site (float64 -> String?)
-    val source: String? = null,        // SLiMS: source (int64 -> String?, karena bisa saja ada non-angka atau kita tidak butuh sbg Int)
-    val price: String? = null,         // SLiMS: price (int64 -> String?, bisa jadi ada mata uang, lebih aman sbg String)
-    val priceCurrency: String? = null, // SLiMS: price_currency (object -> String?)
-    val invoiceDate: String? = null,   // SLiMS: invoice_date (object -> String?, simpan sebagai string apa adanya)
-    val inputDate: String? = null,     // SLiMS: input_date (object -> String?, simpan sebagai string apa adanya)
-    val lastUpdate: String? = null,    // SLiMS: last_update (object -> String?, simpan sebagai string apa adanya)
-    // val author: String? = null, // (SANGAT REKOMENDASI jika bisa didapatkan dari data bibliografi SLiMS)
+    // --- Informasi Utama dari SLiMS ---
+    val itemCode: String,
+    val title: String,
+    val callNumber: String? = null,
+    val collectionType: String? = null,
+    val inventoryCode: String? = null,
+    val receivedDate: String? = null,
+    val locationName: String?,
+    val orderDate: String? = null,
+    val slimsItemStatus: String? = null,
+    val siteName: String? = null,
+    val source: String? = null,
+    val price: String? = null,
+    val priceCurrency: String? = null,
+    val invoiceDate: String? = null,
+    val inputDate: String? = null,
+    val lastUpdate: String? = null,
 
     // --- Informasi RFID ---
-    var rfidTagHex: String?, // Akan diisi dari itemCode yang di-hex-kan
-    var tid: String? = null,         // Akan diisi saat pairing dan write
+    var rfidTagHex: String?,
+    var tid: String? = null,
 
     // --- Timestamp dan Status Aplikasi ---
-    val importTimestamp: Long = System.currentTimeMillis(), // Waktu data ini diimpor/dibuat
+    val importTimestamp: Long = System.currentTimeMillis(),
     var pairingTimestamp: Long? = null,
-    var pairingStatus: PairingStatus = PairingStatus.NOT_PAIRED, // Menggunakan Enum untuk status pairing
+    var pairingStatus: PairingStatus = PairingStatus.NOT_PAIRED,
 
-    // --- Informasi untuk Sesi Stock Opname (diisi aplikasi) ---
+    // --- Informasi untuk Sesi Stock Opname ---
     var lastSeenTimestamp: Long? = null,
-    var actualScannedLocation: String? = null, // Lokasi buku saat terakhir di-scan
-    var opnameStatus: OpnameStatus = OpnameStatus.NOT_SCANNED, // Menggunakan Enum untuk status opname
-    var isNewOrUnexpected: Boolean = false // Jika buku ini tidak ada di master list awal sesi opname
+    var actualScannedLocation: String? = null,
+    var opnameStatus: OpnameStatus = OpnameStatus.NOT_SCANNED,
+    var isNewOrUnexpected: Boolean = false
 )
 
-// Enum untuk Status Pairing
+/** Enum untuk status proses pairing (pemasangan) tag RFID. */
 enum class PairingStatus {
-    NOT_PAIRED,      // Belum pernah coba di-pair
-    PAIRING_PENDING, // Proses pairing sedang berlangsung atau dijadwalkan
-    PAIRED_WRITE_PENDING, // Sudah di-pair, menunggu write EPC
-    PAIRED_WRITE_SUCCESS, // Berhasil di-pair dan EPC ditulis
-    PAIRED_WRITE_FAILED,  // Berhasil di-pair, tapi EPC gagal ditulis
-    PAIRING_FAILED      // Gagal melakukan pairing (misal, tag tidak responsif)
+    NOT_PAIRED,
+    PAIRING_PENDING,
+    PAIRED_WRITE_PENDING,
+    PAIRED_WRITE_SUCCESS,
+    PAIRED_WRITE_FAILED,
+    PAIRING_FAILED
 }
 
-// Enum untuk Status Stock Opname
+/** Enum untuk status item dalam sebuah sesi stock opname. */
 enum class OpnameStatus {
-    NOT_SCANNED,       // Belum ter-scan dalam sesi opname saat ini
-    FOUND,   // Ditemukan, tapi di lokasi yang salah
-    MISSING,                // Tidak ditemukan setelah sesi opname selesai (ditandai manual atau by system)
-    NEW_ITEM                // Item baru yang terdeteksi dan tidak ada di master awal
+    NOT_SCANNED,
+    FOUND,
+    MISSING,
+    NEW_ITEM
 }
 
-// Fungsi utilitas untuk konversi String ke Hex EPC 128-bit (32 karakter hex)
-// Ini adalah contoh sederhana, Anda mungkin perlu menyesuaikannya agar sesuai dengan
-// standar EPC atau kebutuhan spesifik Anda, terutama padding dan panjang.
+/**
+ * Fungsi ekstensi untuk mengonversi sebuah String menjadi representasi Heksadesimal EPC-96 (24 karakter).
+ * @return String heksadesimal dengan panjang 24 karakter.
+ */
 fun String.toEPC96Hex(): String {
     val bytes = this.toByteArray(StandardCharsets.UTF_8)
     val hexChars = bytes.joinToString("") { "%02x".format(it) }
-    // EPC 96 bit = 12 byte = 24 karakter hex.
-    // Jika lebih pendek, tambahkan padding (misalnya '0' di akhir).
-    // Jika lebih panjang, potong. Ini adalah strategi sederhana.
-    val targetHexLength = 24 // Target panjang untuk 96 bit EPC
+    val targetHexLength = 24
     return if (hexChars.length >= targetHexLength) {
         hexChars.substring(0, targetHexLength)
     } else {

@@ -10,11 +10,27 @@ import com.example.aplikasistockopnameperpus.databinding.ActivityStreamToPcBindi
 import com.example.aplikasistockopnameperpus.viewmodel.StreamToPcViewModel
 import kotlinx.coroutines.launch
 
+/**
+ * Activity untuk melakukan streaming data RFID ke PC.
+ *
+ * Activity ini memungkinkan pengguna untuk:
+ * - Memasukkan alamat IP PC tujuan.
+ * - Menghubungkan dan memutuskan koneksi ke PC.
+ * - Melihat status koneksi.
+ *
+ * @property binding Binding untuk layout activity_stream_to_pc.
+ * @property viewModel ViewModel yang menangani logika bisnis untuk streaming ke PC.
+ */
 class StreamToPcActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityStreamToPcBinding
     private val viewModel: StreamToPcViewModel by viewModels()
 
+    /**
+     * Dipanggil saat activity dibuat.
+     *
+     * @param savedInstanceState State yang disimpan dari instance sebelumnya.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityStreamToPcBinding.inflate(layoutInflater)
@@ -30,6 +46,9 @@ class StreamToPcActivity : AppCompatActivity() {
         setupButton()
     }
 
+    /**
+     * Mengamati perubahan status koneksi dari [viewModel].
+     */
     private fun observeConnectionStatus() {
         lifecycleScope.launch {
             viewModel.connectionStatus.collect { status ->
@@ -39,6 +58,9 @@ class StreamToPcActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Mengatur listener untuk tombol koneksi.
+     */
     private fun setupButton() {
         binding.buttonConnectToggle.setOnClickListener {
             val status = viewModel.connectionStatus.value
@@ -56,6 +78,11 @@ class StreamToPcActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Memperbarui UI berdasarkan status koneksi.
+     *
+     * @param status Status koneksi saat ini.
+     */
     private fun updateUiBasedOnStatus(status: String) {
         val isConnected = status.startsWith("Terhubung")
         if (isConnected) {
@@ -69,12 +96,21 @@ class StreamToPcActivity : AppCompatActivity() {
         }
     }
 
-    // Simpan dan ambil IP terakhir untuk kemudahan pengguna
+    /**
+     * Menyimpan alamat IP terakhir yang digunakan.
+     *
+     * @param ip Alamat IP yang akan disimpan.
+     */
     private fun saveIpAddress(ip: String) {
         val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
         prefs.edit().putString("last_pc_ip", ip).apply()
     }
 
+    /**
+     * Mengambil alamat IP terakhir yang disimpan.
+     *
+     * @return Alamat IP yang disimpan, atau default jika tidak ada.
+     */
     private fun getSavedIpAddress(): String {
         val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
         return prefs.getString("last_pc_ip", "192.168.1.") ?: "192.168.1."

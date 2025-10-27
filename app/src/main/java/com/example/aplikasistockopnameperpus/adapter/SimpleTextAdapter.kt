@@ -6,9 +6,17 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.example.aplikasistockopnameperpus.R
 
+/**
+ * Adapter sederhana untuk menampilkan daftar string dalam sebuah RecyclerView.
+ *
+ * @property items Daftar string yang akan ditampilkan.
+ */
 class SimpleTextAdapter(private var items: List<String>) :
     RecyclerView.Adapter<SimpleTextAdapter.ViewHolder>() {
 
+    /**
+     * ViewHolder untuk satu item teks.
+     */
     class ViewHolder(val textView: TextView) : RecyclerView.ViewHolder(textView)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -18,15 +26,18 @@ class SimpleTextAdapter(private var items: List<String>) :
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        // Tampilkan data terbaru di paling atas
-        val item = items[items.size - 1 - position]
+        val item = items[items.size - 1 - position] // Menampilkan item terbaru di atas
         holder.textView.text = item
     }
 
     override fun getItemCount() = items.size
 
+    /**
+     * Memperbarui data dalam adapter dan me-refresh RecyclerView.
+     * @param newItems Daftar string yang baru.
+     */
     fun updateData(newItems: List<String>) {
         items = newItems
-        notifyDataSetChanged() // Cara sederhana untuk update
+        notifyDataSetChanged()
     }
 }
