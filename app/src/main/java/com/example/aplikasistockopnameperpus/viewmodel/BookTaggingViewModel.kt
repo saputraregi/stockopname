@@ -16,64 +16,105 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
+/**
+ * Enum yang merepresentasikan semua kemungkinan state dalam alur proses penandaan (tagging) buku.
+ * Digunakan sebagai mesin state (state machine) untuk mengontrol logika dan tampilan UI.
+ */
 enum class TaggingState {
-    IDLE,
-    BOOK_SEARCHING,
-    BOOK_FOUND_UNTAGGED,
-    BOOK_FOUND_ALREADY_TAGGED,
-    READING_INITIAL_EPC,       // State untuk membaca EPC awal dari tag terdekat
-    READING_TID_WITH_FILTER,   // State untuk membaca TID menggunakan EPC yang sudah diketahui sebagai filter
-    // READING_EPC_FOR_CONFIRMATION, // Bisa dipertimbangkan jika ada alur retry spesifik, untuk sekarang kita coba sederhanakan
-    EPC_CONFIRMED_AWAITING_WRITE,
-    WRITING_EPC,
-    SAVING_TO_DB,
-    PROCESS_SUCCESS,
-    PROCESS_FAILED,
-    ERROR_BOOK_NOT_FOUND,
-    ERROR_SDK,
-    ERROR_CONVERSION
+    IDLE,                      // Menunggu input awal (scan barcode)
+    BOOK_SEARCHING,            // Sedang mencari buku di database
+    BOOK_FOUND_UNTAGGED,       // Buku ditemukan dan belum memiliki RFID
+    BOOK_FOUND_ALREADY_TAGGED, // Buku ditemukan dan sudah memiliki RFID
+    READING_INITIAL_EPC,       // Sedang membaca EPC awal dari tag terdekat
+    READING_TID_WITH_FILTER,   // Sedang membaca TID menggunakan EPC sebagai filter
+    EPC_CONFIRMED_AWAITING_WRITE, // Data tag sudah dibaca, menunggu konfirmasi pengguna untuk menulis
+    WRITING_EPC,               // Sedang dalam proses menulis EPC baru ke tag
+    SAVING_TO_DB,              // Sedang menyimpan data EPC dan TID baru ke database
+    PROCESS_SUCCESS,           // Seluruh proses tagging berhasil
+    PROCESS_FAILED,            // Proses gagal di salah satu langkah
+    ERROR_BOOK_NOT_FOUND,      // Error: buku tidak ditemukan di database
+    ERROR_SDK,                 // Error: terjadi masalah dengan SDK perangkat keras
+    ERROR_CONVERSION           // Error: gagal mengonversi kode item menjadi format EPC
 }
 
+/**
+ * ViewModel untuk fungsionalitas penandaan (tagging) buku dengan RFID.
+ *
+ * Kelas ini mengelola seluruh alur logika yang kompleks untuk proses tagging, mulai dari
+ * memindai barcode buku, membaca tag RFID yang ada, menulis EPC baru, hingga menyimpan
+ * hasilnya ke database. Ia bertindak sebagai state machine menggunakan [TaggingState]
+ * untuk mengontrol setiap langkah proses dan memberikan feedback ke UI melalui [LiveData].
+ *
+ * @param application Instance [Application] untuk konteks.
+ * @param bookRepository Repositori untuk mengakses data buku.
+ * @param sdkManager Manager untuk berinteraksi dengan perangkat keras RFID/Barcode.
+ */
 class BookTaggingViewModel(
     private val application: Application,
     private val bookRepository: BookRepository,
     private val sdkManager: ChainwaySDKManager
 ) : ViewModel() {
 
+    /** [LiveData] privat untuk state tagging saat ini. */
     private val _taggingState = MutableLiveData<TaggingState>(TaggingState.IDLE)
+    /** [LiveData] publik yang diekspos ke UI untuk merepresentasikan state proses saat ini. */
     val taggingState: LiveData<TaggingState> = _taggingState
 
+    /** [LiveData] privat untuk data buku yang sedang diproses. */
     private val _currentBook = MutableLiveData<BookMaster?>()
+    /** [LiveData] publik untuk menampilkan detail buku yang sedang diproses. */
     val currentBook: LiveData<BookMaster?> = _currentBook
 
+    /** [LiveData] privat untuk EPC yang akan ditampilkan di UI (baik yang dibaca maupun yang akan ditulis). */
     private val _displayedEpc = MutableLiveData<String?>()
+    /** [LiveData] publik untuk menampilkan data EPC. */
     val displayedEpc: LiveData<String?> = _displayedEpc
 
+    /** [LiveData] privat untuk TID yang berhasil dibaca dari tag. */
     private val _displayedTid = MutableLiveData<String?>()
+    /** [LiveData] publik untuk menampilkan data TID. */
     val displayedTid: LiveData<String?> = _displayedTid
 
+    /** [LiveData] privat untuk pesan status yang detail untuk ditampilkan ke pengguna. */
     private val _statusMessage = MutableLiveData<String?>()
+    /** [LiveData] publik untuk menampilkan pesan status proses. */
     val statusMessage: LiveData<String?> = _statusMessage
 
+    /** [LiveData] privat yang menandakan apakah ada operasi yang sedang berjalan. */
     private val _isLoading = MutableLiveData<Boolean>(false)
+    /** [LiveData] publik untuk mengontrol tampilan indikator loading. */
     val isLoading: LiveData<Boolean> = _isLoading
 
+    /** Properti internal untuk menyimpan EPC target yang akan ditulis, hasil konversi dari item code. */
     private var targetEpcHexToWrite: String? = null
-    private var currentTidReadFromTag: String? = null // TID yang berhasil dibaca dari tag
-    private var currentEpcReadFromTagForConfirmation: String? = null // EPC yang berhasil dibaca dari tag (EPC awal)
+    /** Properti internal untuk menyimpan TID yang berhasil dibaca dari tag fisik. */
+    private var currentTidReadFromTag: String? = null
+    /** Properti internal untuk menyimpan EPC awal yang dibaca dari tag, digunakan untuk konfirmasi dan filter. */
+    private var currentEpcReadFromTagForConfirmation: String? = null
 
+    /** Job Coroutine untuk operasi SDK yang mungkin memerlukan timeout. */
     private var sdkOperationJob: Job? = null
 
     companion object {
-        private const val SDK_OPERATION_TIMEOUT_MS = 10000L // 10 detik timeout
+        /** Batas waktu (timeout) untuk setiap operasi SDK tunggal seperti baca atau tulis. */
+        private const val SDK_OPERATION_TIMEOUT_MS = 10000L // 10 detik
         private val TAG = BookTaggingViewModel::class.java.simpleName
     }
 
+    /**
+     * Blok inisialisasi ViewModel.
+     * Mengatur semua listener (callback) dari SDK Manager.
+     */
     init {
         Log.d(TAG, "BookTaggingViewModel initialized")
         setupSdkListeners()
     }
 
+    /**
+     * Mengatur semua listener (callback) dari [ChainwaySDKManager].
+     * Ini adalah jembatan antara event dari perangkat keras (misal, barcode discan, EPC ditulis)
+     * dan logika di dalam ViewModel ini.
+     */
     private fun setupSdkListeners() {
         // Di dalam setupSdkListeners()
         sdkManager.onBarcodeScanned = barScanned@{ barcodeData ->
@@ -238,6 +279,13 @@ class BookTaggingViewModel(
         }
     }
 
+    /**
+     * Handler error terpusat. Membatalkan job, menghentikan operasi SDK,
+     * dan memperbarui UI dengan state dan pesan error yang sesuai.
+     *
+     * @param message Pesan error yang akan ditampilkan.
+     * @param nextState State akhir setelah error terjadi.
+     */
     private fun onErrorOccurred(message: String, nextState: TaggingState = TaggingState.PROCESS_FAILED) {
         sdkOperationJob?.cancel()
         sdkManager.stopUhfOperation()
@@ -248,6 +296,12 @@ class BookTaggingViewModel(
         Log.e(TAG, "Error Occurred: $message, Next State: $nextState")
     }
 
+    /**
+     * Mencari buku di database berdasarkan kode item (item code).
+     * Fungsi ini dipicu setelah barcode berhasil dipindai.
+     *
+     * @param itemCode Kode item dari buku yang akan dicari.
+     */
     fun searchBookByItemCode(itemCode: String) {
         if (itemCode.isBlank()) { /* ... */ return }
         clearLocalCacheBeforeSearch()
@@ -284,6 +338,10 @@ class BookTaggingViewModel(
         }
     }
 
+    /**
+     * Memulai alur proses tagging setelah pengguna menekan tombol "Mulai Proses".
+     * Fungsi ini melakukan validasi awal sebelum memulai langkah pertama, yaitu membaca EPC awal dari tag.
+     */
     fun userRequestsStartTaggingProcess() {
         val book = _currentBook.value
         if (book == null || targetEpcHexToWrite == null) {
@@ -305,6 +363,12 @@ class BookTaggingViewModel(
         initiateInitialEpcRead() // Mulai dengan membaca EPC awal
     }
 
+    /**
+     * Memulai langkah kedua: membaca TID dari tag dengan menggunakan EPC yang sudah diketahui sebagai filter.
+     * Ini memastikan bahwa TID yang dibaca berasal dari tag yang benar.
+     *
+     * @param epcToFilter EPC yang didapat dari langkah [initiateInitialEpcRead].
+     */
     private fun initiateInitialEpcRead() {
         if (!sdkManager.isDeviceReady("uhf")) {
             onErrorOccurred("Reader UHF tidak siap.", TaggingState.ERROR_SDK)
@@ -335,6 +399,12 @@ class BookTaggingViewModel(
         }
     }
 
+    /**
+     * Memulai langkah kedua: membaca TID dari tag dengan menggunakan EPC yang sudah diketahui sebagai filter.
+     * Ini memastikan bahwa TID yang dibaca berasal dari tag yang benar.
+     *
+     * @param epcToFilter EPC yang didapat dari langkah [initiateInitialEpcRead].
+     */
     private fun initiateTidReadWithFilter(epcToFilter: String) {
         if (!sdkManager.isDeviceReady("uhf")) {
             onErrorOccurred("Reader UHF tidak siap.", TaggingState.ERROR_SDK)
@@ -366,6 +436,13 @@ class BookTaggingViewModel(
     // Fungsi initiateTidRead() LAMA (yang menggunakan readTidFromNearbyTag) DIHAPUS atau TIDAK DIGUNAKAN LAGI untuk alur utama.
     // Fungsi initiateEpcReadForConfirmation() LAMA juga mungkin tidak lagi sentral.
 
+    /**
+     * Menampilkan pesan konfirmasi kepada pengguna sebelum melakukan operasi penulisan (write).
+     * Pesan ini berisi ringkasan data buku, data tag yang ada, dan data EPC baru yang akan ditulis.
+     *
+     * @param tidFromTag TID yang berhasil dibaca dari tag.
+     * @param epcCurrentlyOnTag EPC yang saat ini ada di tag.
+     */
     private fun promptUserForWriteConfirmation(tidFromTag: String, epcCurrentlyOnTag: String) {
         val book = _currentBook.value
         val targetEpc = targetEpcHexToWrite
@@ -403,6 +480,9 @@ class BookTaggingViewModel(
         _isLoading.postValue(false) // Hentikan loading setelah info siap ditampilkan
     }
 
+    /**
+     * Dipanggil setelah pengguna mengonfirmasi untuk melanjutkan proses penulisan EPC.
+     */
     fun userConfirmsWriteOperation() {
         if (_taggingState.value != TaggingState.EPC_CONFIRMED_AWAITING_WRITE) {
             _statusMessage.postValue("State tidak valid untuk memulai penulisan.")
@@ -421,6 +501,13 @@ class BookTaggingViewModel(
         initiateWriteEpcToTag(finalEpcToWrite, tidOfTag, currentEpcReadFromTagForConfirmation)
     }
 
+    /**
+     * Memulai langkah ketiga: menulis EPC baru ke tag.
+     *
+     * @param epcHexTarget EPC baru yang akan ditulis.
+     * @param tidOfTagToVerify TID dari tag, digunakan untuk logging dan verifikasi.
+     * @param currentEpcFilterOnTag EPC lama di tag (opsional), dapat digunakan sebagai filter oleh SDK.
+     */
     private fun initiateWriteEpcToTag(epcHexTarget: String, tidOfTagToVerify: String, currentEpcFilterOnTag: String?) {
         if (!sdkManager.isDeviceReady("uhf")) {
             onErrorOccurred("Reader UHF tidak siap.", TaggingState.ERROR_SDK)
@@ -451,6 +538,13 @@ class BookTaggingViewModel(
         }
     }
 
+    /**
+     * Memulai langkah terakhir: menyimpan data RFID (EPC dan TID) yang baru ke database.
+     *
+     * @param bookToUpdate Objek [BookMaster] yang akan diperbarui.
+     * @param epcSuccessfullyWritten EPC yang berhasil ditulis ke tag.
+     * @param tidAssociatedWithWrite TID dari tag yang sama.
+     */
     private fun saveRfidDataToDatabase(bookToUpdate: BookMaster, epcSuccessfullyWritten: String, tidAssociatedWithWrite: String) {
         _taggingState.value = TaggingState.SAVING_TO_DB
         _statusMessage.value = "Menyimpan data (EPC: $epcSuccessfullyWritten, TID: $tidAssociatedWithWrite)..."
@@ -486,6 +580,11 @@ class BookTaggingViewModel(
         }
     }
 
+    /**
+     * Mengonversi string kode item (item code) menjadi format heksadesimal EPC-96 (24 karakter).
+     * @param itemCode Kode item yang akan dikonversi.
+     * @return String heksadesimal 24 karakter, atau null jika konversi gagal.
+     */
     private fun convertItemCodeToEpcHex(itemCode: String): String? {
         // ... (implementasi Anda sudah ada dan terlihat baik)
         // Pastikan ini mengembalikan 24 karakter hex atau null
@@ -507,6 +606,10 @@ class BookTaggingViewModel(
         }
     }
 
+    /**
+     * Memulai pemindaian barcode melalui SDK Manager.
+     * Fungsi ini dipanggil dari UI, misalnya saat tombol fisik pemindai ditekan.
+     */
     fun triggerBarcodeScan() {
         Log.d(TAG, "triggerBarcodeScan called. Current isLoading: ${isLoading.value}, Current TaggingState: ${taggingState.value}")
 
@@ -537,7 +640,9 @@ class BookTaggingViewModel(
         sdkManager.startBarcodeScan() // SDK akan memanggil onBarcodeScanned
     }
 
-
+    /**
+     * Membersihkan cache internal ViewModel sebelum memulai pencarian buku baru.
+     */
     private fun clearLocalCacheBeforeSearch() {
         _currentBook.value = null
         targetEpcHexToWrite = null
@@ -547,6 +652,11 @@ class BookTaggingViewModel(
         _displayedEpc.value = null
     }
 
+    /**
+     * Membatalkan operasi yang sedang berjalan dan mengembalikan state ke kondisi yang sesuai.
+     * Jika sebuah buku sudah dipilih, state akan kembali ke `BOOK_FOUND_*`.
+     * Jika tidak, akan mereset total ke `IDLE`.
+     */
     fun cancelCurrentOperation() {
         // ... (implementasi Anda sudah ada dan terlihat baik)
         sdkOperationJob?.cancel()
@@ -571,6 +681,12 @@ class BookTaggingViewModel(
         }
     }
 
+    /**
+     * Mereset total seluruh proses dan state ViewModel ke kondisi `IDLE`,
+     * siap untuk memulai proses tagging buku baru.
+     *
+     * @param resetMessage Pesan yang akan ditampilkan setelah proses direset.
+     */
     fun clearProcessAndPrepareForNext(resetMessage: String? = "Silakan scan barcode buku berikutnya.") {
         // ... (implementasi Anda sudah ada)
         sdkOperationJob?.cancel()
@@ -582,6 +698,11 @@ class BookTaggingViewModel(
         _isLoading.value = false
     }
 
+    /**
+     * Dipanggil saat ViewModel akan dihancurkan.
+     * Membersihkan semua resource, terutama membatalkan job dan melepaskan
+     * semua listener dari SDK Manager untuk mencegah kebocoran memori (memory leak).
+     */
     override fun onCleared() {
         super.onCleared()
         Log.d(TAG, "BookTaggingViewModel onCleared.")

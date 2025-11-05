@@ -6,4 +6,5 @@ plugins {
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.google.android.libraries.mapsplatform.secrets.gradle.plugin) apply false
     alias(libs.plugins.ksp) apply false // Ini adalah cara yang benar untuk mendeklarasikan KSP agar bisa digunakan oleh modul
+    id("org.jetbrains.dokka") version "2.1.0" apply true
 }

@@ -1,19 +1,27 @@
 package com.example.aplikasistockopnameperpus.util
 
+/**
+ * Objek singleton yang berisi konstanta-konstanta yang digunakan di seluruh aplikasi.
+ *
+ * Penggunaan objek ini membantu dalam menjaga konsistensi nilai-nilai statis dan
+ * memudahkan perubahan jika diperlukan di satu tempat.
+ */
 object Constants {
+    /** Nama file database Room. */
     const val DATABASE_NAME = "stock_opname_database"
 
-    // Request codes
+    // Request codes untuk intent
     const val REQUEST_CODE_PICK_CSV_FILE = 1001
     const val REQUEST_CODE_PICK_XLS_FILE = 1002
     const val REQUEST_CODE_PICK_XLSX_FILE = 1003
     const val REQUEST_CODE_PICK_TXT_FILE = 1004
 
-    // --- Konstanta untuk Parsing CSV dari SLiMS ---
-    // Nama-nama header yang diharapkan ada di file CSV SLiMS.
-    // Sesuaikan nama ini agar PERSIS sama (case-insensitive) dengan header di file CSV Anda.
+    /**
+     * Berisi nama-nama header yang diharapkan dari file CSV/Excel yang diekspor dari SLiMS.
+     * Konstanta ini digunakan saat mem-parsing file master buku.
+     */
     object SlimsCsvHeaders {
-        const val ITEM_CODE = "item_code" // atau "ITEMCODE" jika itu yang ada di file
+        const val ITEM_CODE = "item_code"
         const val TITLE = "title"
         const val CALL_NUMBER = "call_number"
         const val COLLECTION_TYPE_NAME = "coll_type_name"
@@ -29,40 +37,38 @@ object Constants {
         const val INVOICE_DATE = "invoice_date"
         const val INPUT_DATE = "input_date"
         const val LAST_UPDATE = "last_update"
-        // Tambahkan header lain dari SLiMS yang mungkin ingin Anda parse
     }
 
-    // Header CSV untuk EXPORT dari aplikasi Anda (BISA BERBEDA dari impor SLiMS)
-    // Ini adalah contoh jika Anda ingin mengekspor data dari aplikasi Anda sendiri
-    // dalam format tertentu, termasuk rfidTagHex dan tid.
+    /** Header untuk file CSV yang diekspor dari aplikasi ini. */
     val APP_EXPORT_CSV_BOOK_HEADERS = listOf(
-        "ItemCode_Aplikasi", // Mungkin itemCode asli dari SLiMS
-        "Judul_Aplikasi",    // Mungkin title asli dari SLiMS
+        "ItemCode_Aplikasi",
+        "Judul_Aplikasi",
         "RFID_Tag_Hex_EPC",
         "Lokasi_Harusnya_SLiMS",
         "TID_Tag",
         "Status_Pairing_Aplikasi",
         "Status_Opname_Aplikasi"
-        // Tambahkan kolom lain yang relevan untuk ekspor dari aplikasi
     )
 
+    /** Format tanggal dan waktu untuk ditampilkan di UI. */
     const val DISPLAY_DATE_TIME_FORMAT = "dd/MM/yyyy HH:mm:ss"
-    // Batasan untuk parsing (ini masih relevan)
-    const val MAX_CELL_LENGTH = 255 // Contoh batasan panjang sel
-    const val MAX_ROWS_TO_PARSE = 20000 // Naikkan jika perlu untuk file besar
 
-    // Notifikasi untuk Import
+    /** Batasan maksimum panjang sel saat parsing. */
+    const val MAX_CELL_LENGTH = 255
+    /** Batasan maksimum jumlah baris yang akan di-parse dari sebuah file. */
+    const val MAX_ROWS_TO_PARSE = 20000
+
+    // Konstanta Notifikasi
     const val NOTIFICATION_CHANNEL_ID_IMPORT = "import_channel"
     const val NOTIFICATION_CHANNEL_NAME_IMPORT = "Proses Impor"
     const val NOTIFICATION_ID_IMPORT_PROGRESS = 101
 
-    // Notifikasi untuk Export
     const val NOTIFICATION_CHANNEL_ID_EXPORT = "export_channel"
     const val NOTIFICATION_CHANNEL_NAME_EXPORT = "Proses Ekspor"
     const val NOTIFICATION_ID_EXPORT_PROGRESS = 102
     const val NOTIFICATION_CHANNEL_DESCRIPTION_EXPORT = "Deskripsi Notifikasi Ekspor"
 
-    // Export
+    // Konstanta Ekspor
     const val EXPORT_DATE_FORMAT = "yyyyMMdd_HHmmss"
     const val EXPORT_TYPE_MASTER_BOOK = "master_book"
     const val EXPORT_TYPE_OPNAME_DETAIL = "opname_detail"

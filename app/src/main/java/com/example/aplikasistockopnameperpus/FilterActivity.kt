@@ -11,6 +11,17 @@ import com.example.aplikasistockopnameperpus.data.database.OpnameStatus
 import com.example.aplikasistockopnameperpus.databinding.ActivityFilterStockOpnameBinding
 import com.example.aplikasistockopnameperpus.model.FilterCriteria
 
+/**
+ * Activity untuk mengatur kriteria filter untuk daftar item stock opname.
+ *
+ * Activity ini memungkinkan pengguna untuk:
+ * - Memfilter berdasarkan status opname (ditemukan, hilang, dll.).
+ * - Memfilter berdasarkan judul, kode item, lokasi, dan EPC.
+ * - Memfilter item yang baru atau tidak terduga.
+ *
+ * @property binding Binding untuk layout activity_filter_stock_opname.
+ * @property currentFilterCriteria Kriteria filter saat ini yang diterima dari activity sebelumnya.
+ */
 class FilterActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityFilterStockOpnameBinding
@@ -25,6 +36,11 @@ class FilterActivity : AppCompatActivity() {
         const val CONTEXT_REPORT_DETAIL = "context_report_detail"
     }
 
+    /**
+     * Dipanggil saat activity dibuat.
+     *
+     * @param savedInstanceState State yang disimpan dari instance sebelumnya.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityFilterStockOpnameBinding.inflate(layoutInflater)
@@ -50,6 +66,11 @@ class FilterActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Mengisi UI dengan kriteria filter yang ada.
+     *
+     * @param criteria Kriteria filter yang akan ditampilkan di UI.
+     */
     private fun populateUiWithCriteria(criteria: FilterCriteria) {
         // Status Opname
         when (criteria.opnameStatus) {
@@ -72,10 +93,16 @@ class FilterActivity : AppCompatActivity() {
         // Untuk saat ini, kita anggap null berarti false (tidak dicentang).
     }
 
+    /**
+     * Mereset semua filter ke nilai default.
+     */
     private fun resetFilters() {
         populateUiWithCriteria(FilterCriteria()) // Isi UI dengan filter default/kosong
     }
 
+    /**
+     * Menerapkan filter yang dipilih dan mengembalikannya ke activity sebelumnya.
+     */
     private fun applyAndReturnFilters() {
         val selectedStatusId = binding.radioGroupOpnameStatus.checkedRadioButtonId
         val selectedRadioButton = findViewById<RadioButton>(selectedStatusId)
@@ -117,6 +144,12 @@ class FilterActivity : AppCompatActivity() {
         finish()
     }
 
+    /**
+     * Menangani item menu yang dipilih.
+     *
+     * @param item Item menu yang dipilih.
+     * @return `true` jika item ditangani, `false` jika tidak.
+     */
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         // Handle action bar item clicks here. The action bar will
         // automatically handle clicks on the Home/Up button, so long

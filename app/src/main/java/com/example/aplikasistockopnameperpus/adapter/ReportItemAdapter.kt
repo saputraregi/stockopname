@@ -3,15 +3,19 @@ package com.example.aplikasistockopnameperpus.adapter
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.compose.ui.semantics.text
-import androidx.glance.visibility
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.aplikasistockopnameperpus.R
 import com.example.aplikasistockopnameperpus.databinding.ItemReportDetailRowBinding
-import com.example.aplikasistockopnameperpus.viewmodel.BookMasterDisplayWrapper // Pastikan path ini benar
+import com.example.aplikasistockopnameperpus.viewmodel.BookMasterDisplayWrapper
 
+/**
+ * Adapter untuk menampilkan daftar item detail dalam sebuah laporan ([BookMasterDisplayWrapper])
+ * di RecyclerView.
+ *
+ * @property onItemClick Lambda yang dieksekusi saat sebuah item diklik.
+ */
 class ReportItemAdapter(
     private val onItemClick: (BookMasterDisplayWrapper) -> Unit
 ) : ListAdapter<BookMasterDisplayWrapper, ReportItemAdapter.ReportItemViewHolder>(DiffCallback) {
@@ -30,36 +34,39 @@ class ReportItemAdapter(
         holder.bind(currentWrapper)
     }
 
+    /**
+     * ViewHolder untuk satu item detail laporan.
+     * @property binding Objek ViewBinding untuk layout item.
+     */
     class ReportItemViewHolder(
         private val binding: ItemReportDetailRowBinding,
         private val onItemClickCallback: (BookMasterDisplayWrapper) -> Unit
     ) : RecyclerView.ViewHolder(binding.root) {
 
+        /**
+         * Mengikat data [BookMasterDisplayWrapper] ke view holder.
+         * @param wrapper Data wrapper yang akan ditampilkan.
+         */
         fun bind(wrapper: BookMasterDisplayWrapper) {
             val context = itemView.context
-            val book = wrapper.bookMaster // Akses BookMaster dari wrapper
+            val book = wrapper.bookMaster
 
             binding.textViewItemTitle.text = book.title ?: context.getString(R.string.title_not_available)
             binding.textViewItemCode.text = context.getString(R.string.prefix_item_code, book.itemCode ?: "-")
             binding.textViewItemEpc.text = context.getString(R.string.prefix_epc, book.rfidTagHex ?: context.getString(R.string.epc_not_available_short))
 
-            // Status Opname (dari DisplayWrapper yang sudah diproses)
             binding.textViewItemOpnameStatus.text = context.getString(R.string.prefix_status_opname, wrapper.displayOpnameStatusText)
             binding.textViewItemOpnameStatus.setTextColor(wrapper.displayOpnameStatusColor)
 
-            // Status Pairing (dari DisplayWrapper yang sudah diproses)
             binding.textViewItemPairingStatus.text = context.getString(R.string.prefix_status_pairing, wrapper.displayPairingStatusText)
             binding.textViewItemPairingStatus.setTextColor(wrapper.displayPairingStatusColor)
 
-            // Lokasi
             binding.textViewItemExpectedLocation.text = context.getString(R.string.prefix_expected_location, wrapper.displayExpectedLocation)
 
-            // Lokasi aktual scan diambil dari BookMaster (yang mungkin diisi dari StockOpnameItem di ViewModel)
             val actualLocationText = book.actualScannedLocation?.takeIf { it.isNotBlank() }
                 ?: context.getString(R.string.location_scan_not_recorded)
             binding.textViewItemActualLocation.text = context.getString(R.string.prefix_actual_location, actualLocationText)
 
-            // Last Seen Info (dari DisplayWrapper yang sudah diproses)
             if (!wrapper.displayLastSeenInfo.isNullOrBlank()) {
                 binding.textViewLastSeenInfo.text = context.getString(R.string.prefix_last_seen, wrapper.displayLastSeenInfo)
                 binding.textViewLastSeenInfo.visibility = View.VISIBLE
@@ -75,15 +82,12 @@ class ReportItemAdapter(
 
     companion object DiffCallback : DiffUtil.ItemCallback<BookMasterDisplayWrapper>() {
         override fun areItemsTheSame(oldWrapper: BookMasterDisplayWrapper, newWrapper: BookMasterDisplayWrapper): Boolean {
-            // Identifier unik BookMaster. Jika bisa 0 untuk item baru, itemCode bisa jadi fallback.
             return oldWrapper.bookMaster.id == newWrapper.bookMaster.id &&
-                    (oldWrapper.bookMaster.id != 0L || // Jika bukan ID default (0L)
-                            oldWrapper.bookMaster.itemCode == newWrapper.bookMaster.itemCode) // Maka bandingkan itemCode
+                    (oldWrapper.bookMaster.id != 0L || oldWrapper.bookMaster.itemCode == newWrapper.bookMaster.itemCode)
         }
 
         override fun areContentsTheSame(oldWrapper: BookMasterDisplayWrapper, newWrapper: BookMasterDisplayWrapper): Boolean {
-            return oldWrapper == newWrapper // Data class comparison
+            return oldWrapper == newWrapper
         }
     }
 }
-

@@ -28,7 +28,19 @@ import com.example.aplikasistockopnameperpus.viewmodel.BookCheckViewModel
 import com.example.aplikasistockopnameperpus.data.repository.BookRepository
 import com.example.aplikasistockopnameperpus.sdk.ChainwaySDKManager
 
-
+/**
+ * Activity untuk memeriksa detail buku menggunakan pemindaian RFID atau barcode.
+ *
+ * Activity ini memungkinkan pengguna untuk:
+ * - Beralih antara mode pemindaian UHF (RFID) dan barcode.
+ * - Memulai dan menghentikan pemindaian.
+ * - Menampilkan detail buku yang ditemukan.
+ *
+ * @property binding Binding untuk layout activity_book_check.
+ * @property viewModel ViewModel yang menangani logika bisnis untuk pemeriksaan buku.
+ * @property TRIGGER_KEY_MAIN Kode tombol fisik utama untuk memulai/menghentikan pemindaian.
+ * @property TRIGGER_KEY_BACKUP Kode tombol fisik cadangan untuk memulai/menghentikan pemindaian.
+ */
 class BookCheckActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityBookCheckBinding
@@ -49,6 +61,11 @@ class BookCheckActivity : AppCompatActivity() {
     // private var currentPreferredScanMode = PreferredScanMode.UHF
 
 
+    /**
+     * Dipanggil saat activity dibuat.
+     *
+     * @param savedInstanceState State yang disimpan dari instance sebelumnya.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityBookCheckBinding.inflate(layoutInflater)
@@ -63,6 +80,12 @@ class BookCheckActivity : AppCompatActivity() {
         Log.d(TAG, "onCreate: Setup methods completed.")
     }
 
+    /**
+     * Menangani item menu yang dipilih.
+     *
+     * @param item Item menu yang dipilih.
+     * @return `true` jika item ditangani, `false` jika tidak.
+     */
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> {
@@ -73,6 +96,9 @@ class BookCheckActivity : AppCompatActivity() {
         return super.onOptionsItemSelected(item)
     }
 
+    /**
+     * Mengatur listener untuk semua view yang interaktif.
+     */
     private fun setupListeners() {
         // --- BARU: Listener untuk Switch Mode ---
         // Pastikan ID 'switchBookCheckScanMode' ada di activity_book_check.xml Anda
@@ -103,8 +129,9 @@ class BookCheckActivity : AppCompatActivity() {
         Log.d(TAG, "setupListeners: Listeners set.")
     }
 
-    // Di BookCheckActivity.kt
-
+    /**
+     * Mengamati perubahan pada LiveData di [viewModel].
+     */
     private fun observeViewModel() {
         // Fungsi terpusat untuk mengupdate semua elemen UI yang bergantung pada state gabungan
         fun refreshAllUiElements() {
@@ -165,8 +192,11 @@ class BookCheckActivity : AppCompatActivity() {
         }
     }
 
-    // updateUiWithNewToggle sekarang HANYA mengurus detail buku dan toast,
-// karena elemen UI lain (tombol, progressbar) diurus oleh refreshAllUiElements.
+    /**
+     * Memperbarui UI dengan state baru.
+     *
+     * @param state State UI yang baru.
+     */
     private fun updateUiWithNewToggle(state: BookCheckUiState) {
         binding.cardViewBookDetailsCheck.visibility = if (state is BookCheckUiState.BookFound) View.VISIBLE else View.GONE
 
@@ -184,6 +214,11 @@ class BookCheckActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menampilkan detail buku di UI.
+     *
+     * @param book Objek [BookMaster] yang berisi detail buku.
+     */
     private fun displayBookDetails(book: BookMaster) {
         // Implementasi displayBookDetails tetap sama seperti yang Anda berikan
         binding.textViewDetailTitle.text = book.title ?: getString(R.string.text_not_available_short)
@@ -208,6 +243,13 @@ class BookCheckActivity : AppCompatActivity() {
                 if (!book.actualScannedLocation.isNullOrBlank()) " di ${book.actualScannedLocation}" else ""
     }
 
+    /**
+     * Menangani event penekanan tombol.
+     *
+     * @param keyCode Kode tombol yang ditekan.
+     * @param event Event penekanan tombol.
+     * @return `true` jika event ditangani, `false` jika tidak.
+     */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (event == null) return super.onKeyDown(keyCode, event)
 
@@ -221,6 +263,9 @@ class BookCheckActivity : AppCompatActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
+    /**
+     * Menangani logika saat tombol fisik trigger ditekan.
+     */
     private fun handlePhysicalTrigger() {
         val mainUiState = viewModel.uiState.value
         // Ambil status scan langsung dari LiveData ViewModel
@@ -248,6 +293,9 @@ class BookCheckActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Dipanggil saat activity dijeda.
+     */
     override fun onPause() {
         super.onPause()
         Log.d(TAG, "BookCheckActivity onPause. Memastikan scan aktif dihentikan.")
@@ -257,13 +305,22 @@ class BookCheckActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Dipanggil saat activity dihancurkan.
+     */
     override fun onDestroy() {
         super.onDestroy()
         Log.d(TAG, "BookCheckActivity onDestroy.")
         // Pembersihan listener SDK biasanya ditangani di onCleared() ViewModel.
     }
 
-    // Factory untuk BookCheckViewModel
+    /**
+     * Factory untuk membuat [BookCheckViewModel].
+     *
+     * @property application Aplikasi.
+     * @property bookRepository Repository untuk buku.
+     * @property sdkManager Manager untuk SDK.
+     */
     class BookCheckViewModelFactory(
         private val application: Application,
         private val bookRepository: BookRepository, // Pastikan BookRepository diimpor jika factory membutuhkannya

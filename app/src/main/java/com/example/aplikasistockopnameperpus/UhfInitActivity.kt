@@ -18,6 +18,21 @@ import kotlinx.coroutines.Dispatchers // Tambahkan ini
 import kotlinx.coroutines.launch // Tambahkan ini
 import kotlinx.coroutines.withContext // Tambahkan ini
 
+/**
+ * Activity utama yang berfungsi sebagai menu utama dan titik inisialisasi untuk UHF reader.
+ *
+ * Activity ini bertanggung jawab untuk:
+ * - Menampilkan menu utama aplikasi.
+ * - Mengelola koneksi ke UHF reader.
+ * - Mengarahkan pengguna ke activity lain berdasarkan pilihan menu.
+ *
+ * @property recyclerViewMenu RecyclerView untuk menampilkan menu.
+ * @property menuAdapter Adapter untuk RecyclerView.
+ * @property textViewReaderStatus TextView untuk menampilkan status koneksi reader.
+ * @property buttonReaderAction Button untuk menghubungkan/memutuskan koneksi reader.
+ * @property sdkManager Instance dari [ChainwaySDKManager] untuk berinteraksi dengan SDK.
+ * @property isUhfReaderActuallyConnected Status koneksi reader yang sebenarnya.
+ */
 class UhfInitActivity : AppCompatActivity() {
 
     private lateinit var recyclerViewMenu: RecyclerView
@@ -37,6 +52,11 @@ class UhfInitActivity : AppCompatActivity() {
         }
 
 
+    /**
+     * Dipanggil saat activity dibuat.
+     *
+     * @param savedInstanceState State yang disimpan dari instance sebelumnya.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_uhf_init)
@@ -52,6 +72,9 @@ class UhfInitActivity : AppCompatActivity() {
         // setupSdkManagerCallbacks() // Hapus dari sini atau biarkan jika Anda juga ingin setup awal
     }
 
+    /**
+     * Dipanggil saat activity dilanjutkan.
+     */
     override fun onResume() {
         super.onResume()
         Log.d("UhfInitActivity", "onResume: Setting up SDK manager callbacks and updating UI.")
@@ -60,6 +83,9 @@ class UhfInitActivity : AppCompatActivity() {
         isUhfReaderActuallyConnected = sdkManager.isDeviceReady("uhf")
     }
 
+    /**
+     * Dipanggil saat activity dijeda.
+     */
     override fun onPause() {
         super.onPause()
         Log.d("UhfInitActivity", "onPause: Clearing SDK manager onDeviceStatusChanged callback.")
@@ -68,6 +94,9 @@ class UhfInitActivity : AppCompatActivity() {
         sdkManager.onDeviceStatusChanged = null
     }
 
+    /**
+     * Mengatur callback untuk perubahan status device dari [ChainwaySDKManager].
+     */
     private fun setupSdkManagerCallbacks() {
         // Hapus pemanggilan berulang jika sudah ada, atau pastikan aman untuk dipanggil berkali-kali
         // sdkManager.onDeviceStatusChanged = null // Hapus listener lama sebelum set yang baru (jika perlu)
@@ -83,6 +112,9 @@ class UhfInitActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Mengatur RecyclerView untuk menampilkan menu.
+     */
     private fun setupRecyclerView() {
         val menuItems = listOf(
             MenuItem("Import/Export", R.drawable.ic_import, MenuAction.IMPORT_EXPORT),
@@ -102,6 +134,11 @@ class UhfInitActivity : AppCompatActivity() {
         recyclerViewMenu.adapter = menuAdapter
     }
 
+    /**
+     * Menangani aksi saat item menu dipilih.
+     *
+     * @param menuAction Aksi menu yang dipilih.
+     */
     private fun handleMenuAction(menuAction: MenuAction) {
         if (!isUhfReaderActuallyConnected && (menuAction == MenuAction.STOCK_OPNAME ||
                     menuAction == MenuAction.READ_WRITE_TAG ||
@@ -134,6 +171,9 @@ class UhfInitActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Mengatur listener untuk tombol koneksi reader.
+     */
     private fun setupReaderButton() {
         buttonReaderAction.setOnClickListener {
             if (isUhfReaderActuallyConnected) {
@@ -144,6 +184,9 @@ class UhfInitActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menghubungkan ke UHF reader.
+     */
     private fun connectReader() {
         textViewReaderStatus.text = "Status Reader: Mencoba menghubungkan..."
         buttonReaderAction.isEnabled = false // Nonaktifkan tombol selama proses
@@ -175,6 +218,9 @@ class UhfInitActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Memutuskan koneksi dari UHF reader.
+     */
     private fun disconnectReader() {
         textViewReaderStatus.text = "Status Reader: Memutuskan koneksi..."
         buttonReaderAction.isEnabled = false
@@ -196,6 +242,9 @@ class UhfInitActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Memperbarui UI berdasarkan status koneksi reader.
+     */
     private fun updateUIBasedOnConnectionState() {
         if (isUhfReaderActuallyConnected) {
             textViewReaderStatus.text = "Status Reader: Terhubung"
@@ -209,10 +258,18 @@ class UhfInitActivity : AppCompatActivity() {
         buttonReaderAction.isEnabled = true // Pastikan tombol selalu bisa diklik setelah update
     }
 
+    /**
+     * Menampilkan pesan Toast.
+     *
+     * @param message Pesan yang akan ditampilkan.
+     */
     private fun showToast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
+    /**
+     * Dipanggil saat activity dihancurkan.
+     */
     override fun onDestroy() {
         super.onDestroy()
         // Tidak perlu secara eksplisit memanggil sdkManager.releaseResources() di sini
@@ -225,4 +282,3 @@ class UhfInitActivity : AppCompatActivity() {
         sdkManager.onDeviceStatusChanged = null
     }
 }
-

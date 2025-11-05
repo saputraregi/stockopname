@@ -1,29 +1,45 @@
 package com.example.aplikasistockopnameperpus.util.exporter
 
 import com.example.aplikasistockopnameperpus.data.database.BookMaster
-import com.example.aplikasistockopnameperpus.data.database.StockOpnameItem // Jika perlu export detail opname
+import com.example.aplikasistockopnameperpus.data.database.StockOpnameItem
 import com.example.aplikasistockopnameperpus.data.database.StockOpnameReport
 import java.io.OutputStream
 
 /**
- * Hasil dari operasi export file.
+ * Kelas tersegel (sealed class) yang merepresentasikan hasil dari operasi ekspor file.
  */
 sealed class ExportResult {
+    /**
+     * Menandakan operasi ekspor berhasil.
+     * @property filePath Path dari file yang berhasil dibuat.
+     * @property itemsExported Jumlah item yang berhasil diekspor.
+     */
     data class Success(val filePath: String, val itemsExported: Int) : ExportResult()
+
+    /**
+     * Menandakan terjadi error selama ekspor.
+     * @property errorMessage Pesan error yang menjelaskan masalah.
+     */
     data class Error(val errorMessage: String) : ExportResult()
+
+    /** Menandakan tidak ada data yang tersedia untuk diekspor. */
     object NoDataToExport : ExportResult()
 }
 
 /**
- * Interface untuk semua jenis file exporter.
+ * Antarmuka (interface) untuk semua jenis file exporter.
+ *
+ * Setiap kelas yang mengimplementasikan antarmuka ini harus menyediakan logika untuk
+ * mengekspor berbagai jenis data ke sebuah [OutputStream].
  */
 interface FileExporter {
     /**
-     * Mengekspor daftar BookMaster ke output stream.
+     * Mengekspor daftar [BookMaster] ke sebuah [OutputStream].
+     *
      * @param books Daftar buku yang akan diekspor.
      * @param outputStream Stream tujuan untuk menulis file.
-     * @param headers Daftar header kolom (opsional, bisa default).
-     * @return ExportResult yang berisi path file atau pesan error.
+     * @param headers Daftar header kolom untuk file ekspor.
+     * @return [ExportResult] yang menandakan sukses atau gagal.
      */
     suspend fun exportBooks(
         books: List<BookMaster>,
@@ -31,11 +47,18 @@ interface FileExporter {
         headers: List<String> = listOf("ITEMCODE", "TITLE", "RFIDTAGHEX", "EXPECTEDLOCATION", "TID", "SCANSTATUS", "LASTSEENTIMESTAMP")
     ): ExportResult
 
-
+    /**
+     * Mengekspor daftar [StockOpnameItem] ke sebuah [OutputStream].
+     *
+     * @param opnameItems Daftar item opname yang akan diekspor.
+     * @param outputStream Stream tujuan untuk menulis file.
+     * @param headers Daftar header kolom untuk file ekspor.
+     * @return [ExportResult] yang menandakan sukses atau gagal.
+     */
     suspend fun exportOpnameItems(
         opnameItems: List<StockOpnameItem>,
         outputStream: OutputStream,
-        headers: List<String> = listOf( // Perhatikan default headers ini
+        headers: List<String> = listOf(
             "REPORT_ID", "RFID_SCANNED", "TID_SCANNED",
             "ITEMCODE_MASTER", "TITLE_MASTER",
             "SCAN_TIMESTAMP", "STATUS"
@@ -43,16 +66,21 @@ interface FileExporter {
     ): ExportResult
 
     /**
-     * Mengekspor daftar item hasil opname.
-     * Anda bisa membuat fungsi serupa untuk StockOpnameReport jika diperlukan.
+     * Mengekspor hasil opname lengkap, termasuk detail laporan dan item-itemnya.
+     *
+     * @param opnameItems Daftar item opname yang akan diekspor.
+     * @param report Detail laporan induk (opsional).
+     * @param outputStream Stream tujuan untuk menulis file.
+     * @param headers Daftar header kolom untuk file ekspor.
+     * @return [ExportResult] yang menandakan sukses atau gagal.
      */
     suspend fun exportOpnameResults(
         opnameItems: List<StockOpnameItem>,
-        report: StockOpnameReport?, // Jadikan report opsional jika bisa null
+        report: StockOpnameReport?,
         outputStream: OutputStream,
-        headers: List<String> = listOf( // Contoh header default
+        headers: List<String> = listOf(
             "REPORT_ID", "REPORT_START_TIME", "REPORT_END_TIME", "USER_NAME", "LOCATION",
-            "ITEMCODE_MASTER", "TITLE_MASTER", /* "RFID_MASTER", */
+            "ITEMCODE_MASTER", "TITLE_MASTER",
             "RFID_SCANNED", "TID_SCANNED", "SCAN_TIMESTAMP", "STATUS"
         )
     ): ExportResult

@@ -22,9 +22,22 @@ import com.example.aplikasistockopnameperpus.viewmodel.TaggingState
 // Pastikan BookRepository diimport jika digunakan langsung di Factory, meskipun biasanya dari MyApplication
 import com.example.aplikasistockopnameperpus.data.repository.BookRepository
 
+/**
+ * Activity yang bertanggung jawab untuk alur proses penandaan (tagging) buku dengan RFID.
+ *
+ * Activity ini mengelola interaksi UI, menangani input dari pengguna (termasuk tombol fisik),
+ * dan merefleksikan state dari [BookTaggingViewModel] ke dalam elemen-elemen UI.
+ * Logika bisnis yang kompleks didelegasikan sepenuhnya ke ViewModel.
+ */
 class BookTaggingActivity : AppCompatActivity() {
 
+    /** Properti untuk view binding, memungkinkan akses aman ke view di layout. */
     private lateinit var binding: ActivityBookTaggingBinding
+    /**
+     * Instance [BookTaggingViewModel] yang terikat dengan lifecycle Activity ini.
+     * Dibuat menggunakan [BookTaggingViewModelFactory] untuk menyuplai dependensi yang diperlukan.
+     */
+
     private val viewModel: BookTaggingViewModel by viewModels {
         // Asumsi MyApplication dan BookRepository sudah benar di sini
         BookTaggingViewModelFactory(
@@ -34,9 +47,16 @@ class BookTaggingActivity : AppCompatActivity() {
         )
     }
 
+    /** Kode tombol untuk trigger utama pemindai fisik pada perangkat. */
     private val TRIGGER_KEY_MAIN = 293
+    /** Kode tombol untuk trigger cadangan/sekunder pemindai fisik. */
     private val TRIGGER_KEY_BACKUP = 139
 
+    /**
+     * Dipanggil saat Activity pertama kali dibuat.
+     * Menginisialisasi layout, view binding, listener UI, dan memulai observasi pada ViewModel.
+     * @param savedInstanceState State yang disimpan dari instance sebelumnya.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityBookTaggingBinding.inflate(layoutInflater)
@@ -60,6 +80,13 @@ class BookTaggingActivity : AppCompatActivity() {
     //     return true
     // }
 
+    /**
+     * Mendeteksi penekanan tombol fisik.
+     * Jika tombol yang ditekan adalah trigger pemindai, maka akan memanggil [onPhysicalTriggerPressed].
+     * @param keyCode Kode dari tombol yang ditekan.
+     * @param event Objek KeyEvent yang mendeskripsikan event penekanan tombol.
+     * @return `true` jika event telah ditangani, `false` jika tidak.
+     */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (event == null) return super.onKeyDown(keyCode, event)
 
@@ -73,6 +100,11 @@ class BookTaggingActivity : AppCompatActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
+    /**
+     * Menangani logika saat tombol trigger fisik ditekan.
+     * Fungsi ini bertindak sebagai "tombol aksi utama" kontekstual, di mana aksinya
+     * bergantung pada state saat ini dari [BookTaggingViewModel].
+     */
     private fun onPhysicalTriggerPressed() {
         val currentState = viewModel.taggingState.value
         Log.i(TAG, "Physical trigger pressed. Current tagging state: $currentState")
@@ -134,6 +166,9 @@ class BookTaggingActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Mengatur semua listener untuk elemen UI interaktif seperti tombol dan input teks.
+     */
     private fun setupUIListeners() {
         binding.editTextItemCode.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -192,6 +227,11 @@ class BookTaggingActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menangani klik pada tombol aksi utama di UI.
+     * Logikanya mirip dengan [onPhysicalTriggerPressed], mendelegasikan aksi
+     * ke ViewModel berdasarkan state saat ini.
+     */
     private fun handleMainActionButtonClick() {
         val currentState = viewModel.taggingState.value
         Log.d(TAG, "handleMainActionButtonClick. State Saat Ini: $currentState")
@@ -234,6 +274,10 @@ class BookTaggingActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menampilkan dialog konfirmasi sebelum membersihkan seluruh proses.
+     * Diperlukan jika pengguna mencoba membersihkan saat ada buku yang sedang diproses.
+     */
     private fun showClearConfirmationDialog() {
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.dialog_title_confirm_clear))
@@ -245,6 +289,11 @@ class BookTaggingActivity : AppCompatActivity() {
             .show()
     }
 
+    /**
+     * Mengatur semua observer untuk [LiveData] dari [BookTaggingViewModel].
+     * Setiap kali data di ViewModel berubah, fungsi di dalam observer akan
+     * dipanggil untuk memperbarui UI.
+     */
     private fun observeViewModel() {
         viewModel.taggingState.observe(this) { state ->
             updateUIBasedOnTaggingState(state)
@@ -292,6 +341,12 @@ class BookTaggingActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Memperbarui seluruh tampilan UI berdasarkan state [TaggingState] saat ini.
+     * Fungsi ini adalah pusat kontrol untuk mengaktifkan/menonaktifkan tombol,
+     * mengubah teks, dan menampilkan/menyembunyikan elemen UI.
+     * @param state State [TaggingState] terbaru dari ViewModel.
+     */
     private fun updateUIBasedOnTaggingState(state: TaggingState?) {
         Log.i(TAG, "Memperbarui UI untuk state: $state. Buku Saat Ini: ${viewModel.currentBook.value?.title}")
 
@@ -494,6 +549,10 @@ class BookTaggingActivity : AppCompatActivity() {
     }
 
 
+    /**
+     * Menampilkan detail buku pada bagian UI yang relevan.
+     * @param book Objek [BookMaster] yang akan ditampilkan, atau null untuk membersihkan tampilan.
+     */
     private fun displayBookDetails(book: BookMaster?) {
         if (book != null) {
             binding.layoutBookDetails.visibility = View.VISIBLE
@@ -533,10 +592,20 @@ class BookTaggingActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Helper function untuk menampilkan pesan Toast dengan lebih ringkas.
+     * @param message Pesan yang akan ditampilkan.
+     * @param duration Durasi tampilan Toast (default: SHORT).
+     */
     private fun showToast(message: String, duration: Int = Toast.LENGTH_SHORT) {
         Toast.makeText(this, message, duration).show()
     }
 
+    /**
+     * Factory untuk membuat instance [BookTaggingViewModel].
+     * Diperlukan karena ViewModel ini memiliki dependensi ([Application], [BookRepository], [ChainwaySDKManager])
+     * yang perlu di-supply secara manual saat ViewModel dibuat.
+     */
     @Suppress("UNCHECKED_CAST")
     class BookTaggingViewModelFactory(
         private val application: Application,
@@ -555,6 +624,11 @@ class BookTaggingActivity : AppCompatActivity() {
         private const val TAG = "BookTaggingActivity"
     }
 
+    /**
+     * Dipanggil saat Activity masuk ke state Paused.
+     * Membatalkan operasi SDK yang sedang berjalan untuk mencegah perilaku tak terduga
+     * saat aplikasi berada di background.
+     */
     override fun onPause() {
         super.onPause()
         Log.d(TAG, "onPause called.")
@@ -572,6 +646,11 @@ class BookTaggingActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Dipanggil sebelum Activity dihancurkan.
+     * Pembersihan resource utama (seperti listener SDK) ditangani oleh ViewModel
+     * melalui metode `onCleared()`.
+     */
     override fun onDestroy() {
         super.onDestroy()
         Log.d(TAG, "onDestroy called.")
@@ -580,4 +659,3 @@ class BookTaggingActivity : AppCompatActivity() {
         // sudah bersih-bersih dengan benar.
     }
 }
-

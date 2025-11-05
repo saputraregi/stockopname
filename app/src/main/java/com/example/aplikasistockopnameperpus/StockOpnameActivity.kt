@@ -30,25 +30,52 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * Activity utama untuk proses stock opname.
+ *
+ * Activity ini bertanggung jawab untuk menampilkan daftar buku, statistik opname,
+ * dan mengelola interaksi pengguna seperti memulai/menghentikan pemindaian (UHF & Barcode),
+ * memulai sesi baru, menyimpan hasil, dan menerapkan filter.
+ * Ia berkomunikasi dengan [StockOpnameViewModel] untuk semua logika bisnis dan pembaruan data.
+ */
 class StockOpnameActivity : AppCompatActivity() {
 
+    /** Properti untuk view binding, memungkinkan akses aman ke view di layout. */
     private lateinit var binding: ActivityStockOpnameBinding
+    /** Instance ViewModel yang terikat dengan lifecycle Activity ini. */
     private val stockViewModel: StockOpnameViewModel by viewModels()
+    /** Adapter untuk menampilkan daftar buku dalam RecyclerView. */
     private lateinit var bookListAdapter: BookListAdapter
 
     // --- AWAL PENAMBAHAN UNTUK TOMBOL FISIK & MODE SCAN ---
+    /** Kode tombol untuk trigger utama pemindai fisik pada perangkat. */
     private val TRIGGER_KEY_MAIN = 293
+    /** Kode tombol untuk trigger cadangan/sekunder pemindai fisik. */
     private val TRIGGER_KEY_BACKUP = 139
 
+    /**
+     * Enum untuk merepresentasikan mode pemindaian yang aktif.
+     */
     private enum class ScanMode { UHF, BARCODE }
+    /** Menyimpan mode pemindaian saat ini (UHF atau Barcode). Defaultnya adalah UHF. */
     private var currentScanMode = ScanMode.UHF // Default mode, bisa Anda sesuaikan
     // --- AKHIR PENAMBAHAN UNTUK TOMBOL FISIK & MODE SCAN ---
 
 
+    /**
+     * Companion object untuk menyimpan konstanta yang digunakan dalam aplikasi.
+     */
     object AppConstants {
+        /** Format tanggal yang digunakan untuk nama file ekspor dan nama sesi default. */
         const val EXPORT_DATE_FORMAT = "yyyyMMdd_HHmmss"
     }
 
+    /**
+     * Dipanggil saat Activity pertama kali dibuat.
+     * Menginisialisasi layout, view binding, toolbar, RecyclerView, listener tombol,
+     * dan memulai observasi pada ViewModel.
+     * @param savedInstanceState State yang disimpan dari instance sebelumnya.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityStockOpnameBinding.inflate(layoutInflater)
@@ -65,6 +92,7 @@ class StockOpnameActivity : AppCompatActivity() {
         // Pastikan binding.switchScanMode merujuk ke ID yang benar.
 
         // Defaultkan switch ke mode UHF (jika isChecked = true berarti BARCODE)
+        // Menginisialisasi switch untuk memilih mode pindai (UHF/Barcode)
         binding.switchScanModeInternal.isChecked = (currentScanMode == ScanMode.BARCODE) // Sesuaikan jika perlu
         binding.switchScanModeInternal.setOnCheckedChangeListener { _, isChecked ->
              currentScanMode = if (isChecked) {
@@ -84,6 +112,7 @@ class StockOpnameActivity : AppCompatActivity() {
         setupButtonListeners()
         observeViewModelState()
 
+        // Jika ini adalah pembuatan Activity pertama kali, minta ViewModel untuk memulai sesi opname baru.
         if (stockViewModel.uiState.value is StockOpnameUiState.Initial) {
             stockViewModel.startNewOpnameSession()
             Log.d("StockOpnameActivity", "onCreate: Initial opname session requested from Activity.")
@@ -92,10 +121,19 @@ class StockOpnameActivity : AppCompatActivity() {
         Log.d("StockOpnameActivity", "onCreate: Setup methods completed.")
     }
 
+    /**
+     * Mendeteksi penekanan tombol fisik.
+     * Jika tombol yang ditekan adalah trigger pemindai, maka akan memanggil [onPhysicalTriggerPressed].
+     * @param keyCode Kode dari tombol yang ditekan.
+     * @param event Objek KeyEvent yang mendeskripsikan event penekanan tombol.
+     * @return `true` jika event telah ditangani, `false` jika tidak.
+     */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (event == null) return super.onKeyDown(keyCode, event)
 
+        // Cek apakah tombol yang ditekan adalah salah satu trigger pemindai.
         if (keyCode == TRIGGER_KEY_MAIN || keyCode == TRIGGER_KEY_BACKUP) {
+            // Pastikan aksi hanya dijalankan sekali per penekanan (bukan saat ditahan).
             if (event.repeatCount == 0) {
                 Log.d("StockOpnameActivity", "Tombol fisik ditekan (keyCode: $keyCode), memanggil onPhysicalTriggerPressed.")
                 onPhysicalTriggerPressed()
@@ -105,14 +143,21 @@ class StockOpnameActivity : AppCompatActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
+    /**
+     * Logika yang dijalankan saat tombol trigger fisik ditekan.
+     * Fungsi ini akan memeriksa state UI saat ini dan mode pindai yang aktif,
+     * lalu memanggil fungsi `toggleScan` yang sesuai di ViewModel.
+     */
     private fun onPhysicalTriggerPressed() {
         // Pastikan Anda mendapatkan state terbaru dari switchScanMode jika listenernya
         // tidak langsung mengupdate currentScanMode atau jika ada race condition.
         // Untuk sekarang, kita asumsikan currentScanMode sudah benar dari listener switch.
+        // Sinkronisasi mode pindai berdasarkan state terakhir dari switch UI.
         currentScanMode = if (binding.switchScanModeInternal.isChecked) ScanMode.BARCODE else ScanMode.UHF
 
 
         val currentState = stockViewModel.uiState.value
+        // Mencegah aksi jika aplikasi sedang dalam proses loading.
         if (currentState is StockOpnameUiState.Loading) {
             showToast(getString(R.string.wait_for_loading_to_finish))
             Log.d("StockOpnameActivity", "Tombol fisik: Aksi dibatalkan, sedang loading.")
@@ -120,6 +165,7 @@ class StockOpnameActivity : AppCompatActivity() {
         }
 
         // Pengecekan silang scan (jika UHF mau scan tapi Barcode aktif, atau sebaliknya)
+        // Mencegah pemindaian silang (misalnya, menekan trigger untuk UHF saat scan Barcode aktif).
         if (currentState is StockOpnameUiState.Success) {
             if (currentScanMode == ScanMode.UHF && currentState.isBarcodeScanning) {
                 showToast(getString(R.string.stop_barcode_scan_before_uhf)) // Tambahkan string ini
@@ -134,6 +180,7 @@ class StockOpnameActivity : AppCompatActivity() {
         }
 
 
+        // Jalankan aksi scan berdasarkan mode yang aktif.
         when (currentScanMode) {
             ScanMode.UHF -> {
                 Log.i("StockOpnameActivity", "Tombol fisik: Mode UHF aktif, memanggil toggleUhfScan.")
@@ -150,6 +197,10 @@ class StockOpnameActivity : AppCompatActivity() {
 
     // Metode helper untuk mengupdate UI tombol scan di layout (jika Anda masih memilikinya)
     // berdasarkan mode switch. Ini opsional.
+    /**
+     * Memperbarui visibilitas tombol pindai pada UI (UHF/Barcode)
+     * berdasarkan [currentScanMode] yang sedang aktif.
+     */
     private fun updateScanButtonUIBasedOnMode() {
          if (currentScanMode == ScanMode.UHF) {
              binding.buttonStartUhfScan.visibility = View.VISIBLE
@@ -160,6 +211,13 @@ class StockOpnameActivity : AppCompatActivity() {
          }
      }
 
+    /**
+     * Dipanggil ketika sebuah activity yang diluncurkan dengan `startActivityForResult` selesai.
+     * Digunakan di sini untuk menerima kriteria filter dari [FilterActivity].
+     * @param requestCode Kode permintaan yang digunakan saat memulai activity.
+     * @param resultCode Kode hasil yang dikembalikan oleh activity (misalnya, RESULT_OK).
+     * @param data Intent yang mungkin berisi data hasil.
+     */
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
 
@@ -180,6 +238,11 @@ class StockOpnameActivity : AppCompatActivity() {
     }
 
     // Contoh fungsi untuk update teks tombol filter (opsional)
+    /**
+     * Mengubah teks pada tombol filter untuk memberikan indikasi visual
+     * apakah ada filter yang sedang aktif atau tidak.
+     * @param isFilterActive Menandakan apakah ada filter yang baru saja diterapkan.
+     */
     private fun updateFilterButtonText(isFilterActive: Boolean) {
         if (isFilterActive) {
             // Cek apakah filter benar-benar memiliki kriteria selain default
@@ -202,6 +265,10 @@ class StockOpnameActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menginisialisasi RecyclerView, adapter, dan layout manager.
+     * Juga mendefinisikan aksi untuk klik pendek dan klik panjang pada item di daftar.
+     */
     private fun setupRecyclerView() {
         bookListAdapter = BookListAdapter(
             onItemClick = { bookWrapper ->
@@ -227,6 +294,11 @@ class StockOpnameActivity : AppCompatActivity() {
         Log.d("StockOpnameActivity", "setupRecyclerView: RecyclerView initialized.")
     }
 
+    /**
+     * Menampilkan dialog konfirmasi sebelum menandai sebuah buku sebagai 'Hilang'.
+     * @param bookId ID dari buku yang akan ditandai.
+     * @param bookTitle Judul buku untuk ditampilkan di pesan dialog.
+     */
     private fun showMarkAsMissingConfirmationDialog(bookId: Long, bookTitle: String) {
         AlertDialog.Builder(this)
             .setTitle(getString(R.string.dialog_mark_missing_title))
@@ -240,6 +312,9 @@ class StockOpnameActivity : AppCompatActivity() {
 
 
 
+    /**
+     * Mengatur semua listener untuk elemen UI interaktif seperti tombol dan view statistik.
+     */
     private fun setupButtonListeners() {
         binding.buttonStartNewSession.setOnClickListener {
             Log.d("StockOpnameActivity", "Start New Session button clicked.")
@@ -248,6 +323,7 @@ class StockOpnameActivity : AppCompatActivity() {
 
         binding.buttonImportData.setOnClickListener {
             Log.d("StockOpnameActivity", "Import Data button clicked.")
+            // Mencegah aksi jika sedang loading atau scanning.
             val currentState = stockViewModel.uiState.value
             if (currentState is StockOpnameUiState.Loading) {
                 showToast(getString(R.string.wait_for_loading_to_finish))
@@ -257,6 +333,7 @@ class StockOpnameActivity : AppCompatActivity() {
                 showToast(getString(R.string.stop_scan_before_action))
                 return@setOnClickListener
             }
+            // Membuka halaman Import/Export
             try {
                 val intent = Intent(this, ImportExportActivity::class.java)
                 startActivity(intent)
@@ -266,6 +343,7 @@ class StockOpnameActivity : AppCompatActivity() {
             }
         }
 
+        // Listener untuk panel statistik
         binding.buttonShowFilterPage.setOnClickListener { // Gunakan ID tombol filter baru Anda
             openFilterPage()
         }
@@ -324,8 +402,10 @@ class StockOpnameActivity : AppCompatActivity() {
         }
 
 
+        // Listener untuk tombol pindai
         binding.buttonStartUhfScan.setOnClickListener {
             Log.d("StockOpnameActivity", "UHF Scan button clicked.")
+            // Jika mode Barcode aktif, pindahkan switch ke UHF
                 if (::binding.isInitialized && binding.switchScanModeInternal.isChecked) { // Jika BARCODE aktif
                     binding.switchScanModeInternal.isChecked = false // Pindah ke UHF
                 }
@@ -335,6 +415,7 @@ class StockOpnameActivity : AppCompatActivity() {
 
         binding.buttonStartBarcodeScan.setOnClickListener {
             Log.d("StockOpnameActivity", "Barcode Scan button clicked.")
+            // Jika mode UHF aktif, pindahkan switch ke Barcode
                 if (::binding.isInitialized && !binding.switchScanModeInternal.isChecked) { // Jika UHF aktif
                     binding.switchScanModeInternal.isChecked = true // Pindah ke BARCODE
                 }
@@ -359,6 +440,12 @@ class StockOpnameActivity : AppCompatActivity() {
         Log.d("StockOpnameActivity", "setupButtonListeners: Listeners set.")
     }
 
+    /**
+     * Membuka [BookListDetailActivity] untuk menampilkan daftar buku yang lebih detail
+     * berdasarkan kriteria filter yang diberikan.
+     * @param title Judul yang akan ditampilkan di toolbar halaman detail.
+     * @param filterCriteria Objek [FilterCriteria] yang akan digunakan untuk query data.
+     */
     private fun navigateToBookListDetail(title: String, filterCriteria: FilterCriteria) {
         val intent = Intent(this, BookListDetailActivity::class.java).apply {
             putExtra(BookListDetailActivity.EXTRA_FILTER_CRITERIA, filterCriteria)
@@ -367,6 +454,10 @@ class StockOpnameActivity : AppCompatActivity() {
         startActivity(intent)
     }
 
+    /**
+     * Membuka [FilterActivity] untuk memungkinkan pengguna mengatur filter.
+     * Kriteria filter yang aktif saat ini dikirimkan ke halaman filter.
+     */
     private fun openFilterPage() {
         val intent = Intent(this, FilterActivity::class.java)
         // Ambil kriteria filter yang aktif saat ini dari ViewModel
@@ -375,14 +466,20 @@ class StockOpnameActivity : AppCompatActivity() {
         startActivityForResult(intent, FilterActivity.REQUEST_CODE_FILTER)
     }
 
+    /**
+     * Menampilkan dialog konfirmasi sebelum memulai sesi opname baru.
+     * Dialog akan memberikan peringatan jika ada data yang belum disimpan di sesi saat ini.
+     */
     private fun showStartNewSessionDialog() {
         val currentState = stockViewModel.uiState.value
+        // Mencegah jika sedang scan
         if (currentState is StockOpnameUiState.Success && (currentState.isUhfScanning || currentState.isBarcodeScanning)) {
             showToast(getString(R.string.stop_scan_before_new_session))
             return
         }
 
         // PENYESUAIAN: Hapus misplacedBooksInSession dari pengecekan hasUnsavedData
+        // Cek apakah ada perubahan data di sesi saat ini
         val hasUnsavedData = (currentState as? StockOpnameUiState.Success)?.let {
             it.foundBooksInSession > 0 ||
                     // it.misplacedBooksInSession > 0 || // DIHAPUS
@@ -406,6 +503,12 @@ class StockOpnameActivity : AppCompatActivity() {
             .show()
     }
 
+    /**
+     * Mengatur observer untuk [StockOpnameViewModel.uiState].
+     * Setiap kali state berubah, fungsi ini akan memperbarui seluruh UI
+     * sesuai dengan state yang baru (misalnya, menampilkan progress bar,
+     * memperbarui daftar buku, statistik, dan status tombol).
+     */
     private fun observeViewModelState() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -430,6 +533,7 @@ class StockOpnameActivity : AppCompatActivity() {
                         }
                         is StockOpnameUiState.Success -> {
                             // PENYESUAIAN: Hapus misplacedBooksInSession dari kalkulasi canSaveCurrentSession
+                            // Tentukan apakah tombol simpan harus aktif
                             val canSaveCurrentSession = state.foundBooksInSession > 0 ||
                                     // state.misplacedBooksInSession > 0 || // DIHAPUS
                                     state.newOrUnexpectedBooksCount > 0 ||
@@ -457,6 +561,7 @@ class StockOpnameActivity : AppCompatActivity() {
                                 binding.editTextSessionName.setText(state.currentOpnameSessionName)
                             }
 
+                            // Tampilkan pesan Toast jika ada
                             state.toastMessage?.let { message ->
                                 showToast(message)
                                 stockViewModel.clearToastMessage()
@@ -478,6 +583,13 @@ class StockOpnameActivity : AppCompatActivity() {
     }
 
     // PENYESUAIAN: Hapus parameter misplaced dan update UI yang sesuai
+    /**
+     * Memperbarui teks pada view statistik di UI.
+     * @param total Jumlah total buku di master data.
+     * @param found Jumlah buku yang ditemukan.
+     * @param missing Jumlah buku yang hilang.
+     * @param newOrUnexpected Jumlah buku baru atau tak terduga yang ditemukan.
+     */
     private fun updateStatistics(total: Int, found: Int, /*misplaced: Int,*/ missing: Int, newOrUnexpected: Int) {
         binding.textViewTotalBooksValue.text = total.toString()
         binding.textViewFoundBooksValue.text = found.toString()
@@ -487,6 +599,14 @@ class StockOpnameActivity : AppCompatActivity() {
         binding.textViewNewOrUnexpectedBooksValue.text = newOrUnexpected.toString()
     }
 
+    /**
+     * Mengatur status aktif/nonaktif (enabled/disabled) dan teks dari tombol-tombol utama
+     * berdasarkan state aplikasi saat ini.
+     * @param isLoading `true` jika aplikasi sedang memuat data.
+     * @param isUhfScanning `true` jika pemindaian UHF sedang berlangsung.
+     * @param isBarcodeScanning `true` jika pemindaian Barcode sedang berlangsung.
+     * @param canSave `true` jika ada data yang bisa disimpan.
+     */
     private fun setButtonStates(isLoading: Boolean, isUhfScanning: Boolean, isBarcodeScanning: Boolean, canSave: Boolean) {
         val enableGlobalActions = !isLoading && !isUhfScanning && !isBarcodeScanning
 
@@ -505,6 +625,10 @@ class StockOpnameActivity : AppCompatActivity() {
         binding.buttonSaveSessionName.isEnabled = enableGlobalActions
     }
 
+    /**
+     * Menangani logika saat tombol "Simpan" ditekan.
+     * Memvalidasi state saat ini dan menampilkan dialog konfirmasi sebelum menyimpan.
+     */
     private fun handleSaveOpname() {
         val currentState = stockViewModel.uiState.value
         if (currentState !is StockOpnameUiState.Success) {
@@ -528,6 +652,7 @@ class StockOpnameActivity : AppCompatActivity() {
         // Jadi, jika fungsi ini dipanggil, kita asumsikan ada data yang bisa disimpan
         // atau pengguna tetap ingin menyimpan sesi kosong (jika diizinkan).
         // Untuk lebih aman, bisa cek ulang:
+        // Validasi ulang apakah ada data yang perlu disimpan.
         val canSaveCurrentSession = currentState.foundBooksInSession > 0 ||
                 currentState.newOrUnexpectedBooksCount > 0 ||
                 currentState.missingBooksInSession > 0 || // missingBooksInSession dari state UI
@@ -538,6 +663,7 @@ class StockOpnameActivity : AppCompatActivity() {
         }
 
 
+        // Tentukan nama sesi, gunakan format timestamp jika nama kosong.
         val opnameSessionName = currentState.currentOpnameSessionName.ifBlank {
             val timestamp = SimpleDateFormat(AppConstants.EXPORT_DATE_FORMAT, Locale.getDefault()).format(Date())
             getString(R.string.default_opname_session_name_format, timestamp)
@@ -553,6 +679,10 @@ class StockOpnameActivity : AppCompatActivity() {
             .show()
     }
 
+    /**
+     * Memanggil fungsi simpan di ViewModel dan menangani hasilnya
+     * dengan menampilkan pesan Toast kepada pengguna.
+     */
     private fun saveSessionAndHandleResult() {
         stockViewModel.saveCurrentOpnameSession { reportId, success, message ->
             if (success) {
@@ -569,15 +699,26 @@ class StockOpnameActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Helper function untuk menampilkan Toast dengan lebih ringkas.
+     * @param message Pesan yang akan ditampilkan.
+     * @param duration Durasi tampilan Toast (default: SHORT).
+     */
     private fun showToast(message: String, duration: Int = Toast.LENGTH_SHORT) {
         Toast.makeText(this, message, duration).show()
     }
 
+    /**
+     * Dipanggil saat Activity masuk ke state Paused.
+     */
     override fun onPause() {
         super.onPause()
         Log.d("StockOpnameActivity", "onPause called.")
     }
 
+    /**
+     * Dipanggil sebelum Activity dihancurkan.
+     */
     override fun onDestroy() {
         super.onDestroy()
         Log.d("StockOpnameActivity", "onDestroy called.")

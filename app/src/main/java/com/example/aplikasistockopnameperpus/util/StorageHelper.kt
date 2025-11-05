@@ -19,11 +19,21 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
+/**
+ * Objek utilitas untuk membantu operasi terkait penyimpanan file.
+ *
+ * Menyediakan fungsi-fungsi untuk berinteraksi dengan Storage Access Framework (SAF),
+ * mendapatkan nama file dari URI, menyalin file ke cache, dan membuat file di penyimpanan publik.
+ */
 object StorageHelper {
 
     /**
-     * Mendapatkan nama file dari URI.
-     * Menggunakan Dispatchers.IO karena query ke ContentResolver bisa menjadi operasi I/O.
+     * Mendapatkan nama file dari sebuah URI.
+     *
+     * Fungsi ini aman dipanggil dari main thread karena operasinya dijalankan di [Dispatchers.IO].
+     * @param context Konteks aplikasi.
+     * @param uri URI dari file.
+     * @return Nama file sebagai String, atau `null` jika tidak dapat ditemukan.
      */
     suspend fun getFileName(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
         when (uri.scheme) {
@@ -36,7 +46,7 @@ object StorageHelper {
                         }
                     }
                 }
-                null // Jika cursor null atau tidak bisa mendapatkan nama
+                null
             }
             ContentResolver.SCHEME_FILE -> uri.lastPathSegment
             else -> null
@@ -44,19 +54,22 @@ object StorageHelper {
     }
 
     /**
-     * Menyalin file dari Uri ke cache direktori internal aplikasi.
-     * Berguna untuk bekerja dengan file yang dipilih melalui Storage Access Framework.
-     * Fungsi ini adalah suspending function dan menjalankan operasi I/O di Dispatchers.IO.
-     * @return File yang disalin di cache, atau null jika terjadi error.
+     * Menyalin file dari sebuah URI ke direktori cache internal aplikasi.
+     *
+     * Berguna untuk bekerja dengan file yang dipilih melalui Storage Access Framework (SAF).
+     * @param context Konteks aplikasi.
+     * @param uri URI dari file sumber.
+     * @param desiredName Nama file yang diinginkan di cache (opsional).
+     * @return Objek [File] yang merujuk ke file yang telah disalin di cache, atau `null` jika terjadi error.
      */
     suspend fun copyFileToInternalCache(context: Context, uri: Uri, desiredName: String? = null): File? = withContext(Dispatchers.IO) {
         try {
             context.contentResolver.openInputStream(uri)?.use { inputStream ->
                 val actualFileName = desiredName
-                    ?: getFileName(context, uri) // getFileName sekarang suspend fun
-                    ?: "temp_${UUID.randomUUID()}" // Nama sementara yang lebih unik
+                    ?: getFileName(context, uri)
+                    ?: "temp_${UUID.randomUUID()}"
 
-                val outputFile = File(context.cacheDir, actualFileName.takeLast(128).replace("[^a-zA-Z0-9._-]".toRegex(), "_")) // Sanitasi nama file
+                val outputFile = File(context.cacheDir, actualFileName.takeLast(128).replace("[^a-zA-Z0-9._-]".toRegex(), "_"))
 
                 FileOutputStream(outputFile).use { outputStream ->
                     inputStream.copyTo(outputStream)
@@ -75,20 +88,19 @@ object StorageHelper {
     }
 
     /**
-     * Membuat file di direktori eksternal publik (misalnya Documents atau Download) menggunakan MediaStore untuk Android 10+.
-     * Untuk versi lebih lama, akan mencoba menggunakan getExternalFilesDir (spesifik aplikasi).
-     * Fungsi ini adalah suspending function dan menjalankan operasi I/O di Dispatchers.IO.
+     * Membuat file di direktori eksternal publik (misalnya, Documents atau Downloads).
      *
-     * @param context Context aplikasi.
-     * @param directoryType Konstanta dari Environment seperti Environment.DIRECTORY_DOCUMENTS, Environment.DIRECTORY_DOWNLOADS.
-     * @param fileNamePrefix Awalan nama file.
-     * @param extension Ekstensi file (misalnya, "csv", "xlsx").
-     * @param mimeType MIME type file (misalnya, "text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").
-     * @return Uri ke file yang dibuat, atau null jika gagal.
+     * Menggunakan MediaStore untuk Android 10 (Q) ke atas dan penyimpanan eksternal biasa untuk versi di bawahnya.
+     * @param context Konteks aplikasi.
+     * @param directoryType Tipe direktori dari [Environment] (misalnya, [Environment.DIRECTORY_DOWNLOADS]).
+     * @param fileNamePrefix Awalan untuk nama file.
+     * @param extension Ekstensi file (misalnya, "csv").
+     * @param mimeType MIME type dari file (misalnya, "text/csv").
+     * @return [Uri] ke file yang baru dibuat, atau `null` jika gagal.
      */
     suspend fun createPublicExportFile(
         context: Context,
-        directoryType: String, // Misal: Environment.DIRECTORY_DOWNLOADS
+        directoryType: String,
         fileNamePrefix: String,
         extension: String,
         mimeType: String
@@ -101,32 +113,25 @@ object StorageHelper {
             val contentValues = android.content.ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                // Menentukan lokasi relatif di dalam direktori publik yang dipilih
-                // Misalnya untuk Environment.DIRECTORY_DOWNLOADS, path bisa "MySubFolder/"
                 put(MediaStore.MediaColumns.RELATIVE_PATH, directoryType + File.separator)
             }
 
-            // Tentukan koleksi berdasarkan direktori (ini adalah contoh sederhana, mungkin perlu disesuaikan)
             val collection = when (directoryType) {
                 Environment.DIRECTORY_DOWNLOADS -> MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                Environment.DIRECTORY_DOCUMENTS -> MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) // Lebih umum untuk dokumen
-                // Tambahkan case lain jika perlu (Pictures, Music, dll.)
-                else -> MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) // Fallback
+                Environment.DIRECTORY_DOCUMENTS -> MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                else -> MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             }
 
             try {
                 return@withContext resolver.insert(collection, contentValues)
-                // Untuk menulis ke Uri ini:
-                // resolver.openOutputStream(uri)?.use { outputStream -> /* tulis data */ }
             } catch (e: Exception) {
                 Log.e("StorageHelper", "Error creating public export file with MediaStore: ${e.message}", e)
                 return@withContext null
             }
         } else {
-            // Fallback untuk Android < Q (membutuhkan izin WRITE_EXTERNAL_STORAGE di Manifest dan runtime)
-            @Suppress("DEPRECATION") // getExternalStoragePublicDirectory is deprecated
+            @Suppress("DEPRECATION")
             val publicDir = Environment.getExternalStoragePublicDirectory(directoryType)
-            val storageDir = File(publicDir, "YourAppName") // Opsional: subdirektori untuk aplikasi Anda
+            val storageDir = File(publicDir, "YourAppName")
 
             if (!storageDir.exists() && !storageDir.mkdirs()) {
                 Log.e("StorageHelper", "Failed to create directory for <Q: ${storageDir.absolutePath}")
@@ -134,10 +139,7 @@ object StorageHelper {
             }
             val file = File(storageDir, fileName)
             try {
-                // Untuk versi < Q, fungsi ini hanya membuat objek File.
-                // Penulisan sebenarnya akan dilakukan oleh pemanggil.
-                // Mengembalikan Uri dari file.
-                if (file.createNewFile() || file.exists()) { // Pastikan file dibuat atau sudah ada
+                if (file.createNewFile() || file.exists()) {
                     return@withContext Uri.fromFile(file)
                 } else {
                     Log.e("StorageHelper", "Failed to create file for <Q: ${file.absolutePath}")
@@ -150,10 +152,12 @@ object StorageHelper {
         }
     }
 
-
     /**
-     * Mendapatkan InputStream dari Uri.
-     * Fungsi ini adalah suspending function dan menjalankan operasi I/O di Dispatchers.IO.
+     * Mendapatkan [InputStream] dari sebuah URI.
+     *
+     * @param context Konteks aplikasi.
+     * @param uri URI dari file.
+     * @return Sebuah [InputStream] untuk membaca data dari URI, atau `null` jika terjadi error.
      */
     suspend fun getInputStreamFromUri(context: Context, uri: Uri): InputStream? = withContext(Dispatchers.IO) {
         try {
@@ -167,4 +171,3 @@ object StorageHelper {
         }
     }
 }
-

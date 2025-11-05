@@ -12,13 +12,24 @@ import java.io.InputStream
 import java.io.PushbackInputStream
 import java.io.IOException
 
+/**
+ * Implementasi [FileParser] untuk file Excel (XLS dan XLSX).
+ *
+ * Kelas ini menggunakan library Apache POI untuk membaca data dari file spreadsheet.
+ * Ini dapat menangani berbagai tipe data sel dan memetakan kolom ke properti [BookMaster]
+ * berdasarkan nama header.
+ */
 class ExcelFileParser : FileParser {
 
     companion object {
         private const val TAG = "ExcelFileParser"
     }
 
-    // Helper function to get cell value as String, handling different cell types
+    /**
+     * Mengambil nilai sel sebagai String, menangani berbagai tipe data sel (String, Numeric, Boolean, dll.).
+     * @param cell Sel yang akan dibaca.
+     * @return Nilai sel sebagai String, atau `null` jika sel kosong.
+     */
     private fun getCellValueAsString(cell: Cell?): String? {
         if (cell == null) {
             return null
@@ -26,13 +37,9 @@ class ExcelFileParser : FileParser {
         return when (cell.cellType) {
             CellType.STRING -> cell.stringCellValue?.trim()
             CellType.NUMERIC -> {
-                // Check if it's a date
                 if (DateUtil.isCellDateFormatted(cell)) {
-                    // Anda mungkin ingin memformat tanggal secara spesifik di sini
-                    // Untuk saat ini, kita akan mengambilnya sebagai string default dari POI
-                    cell.localDateTimeCellValue?.toString() // Atau SimpleDateFormat jika Anda punya format target
+                    cell.localDateTimeCellValue?.toString()
                 } else {
-                    // Handle numeric value, format as string without .0 for integers
                     val numValue = cell.numericCellValue
                     if (numValue == numValue.toLong().toDouble()) {
                         numValue.toLong().toString()
@@ -43,9 +50,8 @@ class ExcelFileParser : FileParser {
             }
             CellType.BOOLEAN -> cell.booleanCellValue.toString()
             CellType.FORMULA -> {
-                // Coba evaluasi formula, jika gagal, ambil string formula
                 try {
-                    cell.numericCellValue.toString() // Atau evaluasi ke tipe yang sesuai
+                    cell.numericCellValue.toString()
                 } catch (e: Exception) {
                     cell.cellFormula?.trim()
                 }
@@ -56,7 +62,12 @@ class ExcelFileParser : FileParser {
         }
     }
 
-
+    /**
+     * Mendapatkan indeks kolom dari baris header.
+     * @param headerRow Baris yang berisi header.
+     * @param columnName Nama kolom yang dicari.
+     * @return Indeks kolom (berbasis 0), atau -1 jika tidak ditemukan.
+     */
     private fun getColumnIndex(headerRow: Row?, columnName: String): Int {
         headerRow ?: return -1
         for (cell in headerRow) {
@@ -67,14 +78,19 @@ class ExcelFileParser : FileParser {
         return -1
     }
 
+    /**
+     * Mem-parsing [InputStream] dari file Excel.
+     *
+     * @param inputStream Stream dari file Excel.
+     * @param onProgress Callback untuk melaporkan kemajuan (jumlah baris yang diproses).
+     * @return [ParseResult] yang berisi daftar [BookMaster] dan peringatan, atau error jika gagal.
+     */
     override suspend fun parse(inputStream: InputStream, onProgress: ((Int) -> Unit)?): ParseResult {
         return withContext(Dispatchers.IO) {
             val books = mutableListOf<BookMaster>()
             val warnings = mutableListOf<String>()
-            var processedRowCount = 0 // Sekarang ini adalah row count
+            var processedRowCount = 0
 
-            // Gunakan PushbackInputStream untuk memungkinkan POI mendeteksi format file (xls vs xlsx)
-            // tanpa mengonsumsi stream jika kita perlu reset
             val pushbackInputStream = if (inputStream.markSupported()) inputStream else PushbackInputStream(inputStream, 8)
 
             try {
@@ -84,7 +100,7 @@ class ExcelFileParser : FileParser {
                         return@withContext ParseResult.Success(emptyList(), warnings)
                     }
 
-                    val sheet: Sheet = workbook.getSheetAt(0) // Ambil sheet pertama
+                    val sheet: Sheet = workbook.getSheetAt(0)
                     val rowIterator = sheet.iterator()
 
                     if (!rowIterator.hasNext()) {
@@ -96,7 +112,6 @@ class ExcelFileParser : FileParser {
                     processedRowCount++
                     onProgress?.invoke(processedRowCount)
 
-                    // Dapatkan indeks kolom berdasarkan nama header dari Constants
                     val itemCodeIdx = getColumnIndex(headerRow, Constants.SlimsCsvHeaders.ITEM_CODE)
                     val titleIdx = getColumnIndex(headerRow, Constants.SlimsCsvHeaders.TITLE)
                     val callNumberIdx = getColumnIndex(headerRow, Constants.SlimsCsvHeaders.CALL_NUMBER)
@@ -115,11 +130,11 @@ class ExcelFileParser : FileParser {
                     val lastUpdateIdx = getColumnIndex(headerRow, Constants.SlimsCsvHeaders.LAST_UPDATE)
 
                     if (itemCodeIdx == -1 || titleIdx == -1) {
-                        Log.e(TAG, "Header '${Constants.SlimsCsvHeaders.ITEM_CODE}' atau '${Constants.SlimsCsvHeaders.TITLE}' tidak ditemukan di sheet Excel.")
+                        Log.e(TAG, "Header wajib tidak ditemukan di sheet Excel.")
                         return@withContext ParseResult.InvalidFormat("Header wajib tidak ditemukan.")
                     }
 
-                    var currentDataRowNumber = 1 // Nomor baris data setelah header
+                    var currentDataRowNumber = 1
                     rowIterator.forEach { row ->
                         processedRowCount++
                         currentDataRowNumber++
@@ -130,11 +145,11 @@ class ExcelFileParser : FileParser {
                             val title = getCellValueAsString(row.getCell(titleIdx))
 
                             if (itemCode.isNullOrBlank()) {
-                                warnings.add("Baris Excel ${currentDataRowNumber}: Dilewati karena '${Constants.SlimsCsvHeaders.ITEM_CODE}' kosong atau hanya spasi.")
-                                return@forEach // Lanjut ke baris berikutnya
+                                warnings.add("Baris Excel ${currentDataRowNumber}: Dilewati karena '${Constants.SlimsCsvHeaders.ITEM_CODE}' kosong.")
+                                return@forEach
                             }
                             if (title.isNullOrBlank()) {
-                                warnings.add("Baris Excel ${currentDataRowNumber} (Item Code: $itemCode): '${Constants.SlimsCsvHeaders.TITLE}' kosong atau hanya spasi, tetap diimpor dengan judul kosong.")
+                                warnings.add("Baris Excel ${currentDataRowNumber} (Item Code: $itemCode): '${Constants.SlimsCsvHeaders.TITLE}' kosong.")
                             }
 
                             val rfidHex = itemCode.toEPC96Hex()
@@ -144,7 +159,7 @@ class ExcelFileParser : FileParser {
                                     itemCode = itemCode,
                                     title = title ?: "",
                                     rfidTagHex = rfidHex,
-                                    tid = null, // Anda mungkin ingin membaca ini dari kolom lain jika ada
+                                    tid = null,
                                     callNumber = getCellValueAsString(row.getCell(callNumberIdx))?.takeIf { it.isNotEmpty() && it.lowercase() != "nan" },
                                     collectionType = getCellValueAsString(row.getCell(collTypeNameIdx))?.takeIf { it.isNotEmpty() },
                                     inventoryCode = getCellValueAsString(row.getCell(inventoryCodeIdx))?.takeIf { it.isNotEmpty() },
@@ -159,30 +174,27 @@ class ExcelFileParser : FileParser {
                                     invoiceDate = getCellValueAsString(row.getCell(invoiceDateIdx))?.takeIf { it.isNotEmpty() },
                                     inputDate = getCellValueAsString(row.getCell(inputDateIdx))?.takeIf { it.isNotEmpty() },
                                     lastUpdate = getCellValueAsString(row.getCell(lastUpdateIdx))?.takeIf { it.isNotEmpty() },
-                                    pairingStatus = PairingStatus.NOT_PAIRED // Default status
+                                    pairingStatus = PairingStatus.NOT_PAIRED
                                 )
                             )
-                        } catch (e: IllegalStateException) { // Dapat terjadi jika tipe sel tidak seperti yang diharapkan saat getCell
-                            warnings.add("Baris Excel ${currentDataRowNumber}: Dilewati karena tipe data sel tidak valid atau formula error. Error: ${e.message}")
+                        } catch (e: IllegalStateException) {
+                            warnings.add("Baris Excel ${currentDataRowNumber}: Dilewati karena tipe data sel tidak valid. Error: ${e.message}")
                             Log.w(TAG, "Baris Excel ${currentDataRowNumber}: Masalah saat membaca sel", e)
                         }
                         catch (e: Exception) {
                             warnings.add("Baris Excel ${currentDataRowNumber}: Error saat parsing baris. Pesan: ${e.message}")
-                            Log.e(TAG, "Baris Excel ${currentDataRowNumber}: Generic error - Row content might be: ${row.joinToString("|") { getCellValueAsString(it) ?: "" }}", e)
+                            Log.e(TAG, "Baris Excel ${currentDataRowNumber}: Generic error", e)
                         }
                     }
-                } // Akhir dari Workbook.use
+                }
                 ParseResult.Success(books, warnings)
             } catch (e: org.apache.poi.poifs.filesystem.OfficeXmlFileException) {
-                Log.e(TAG, "Error parsing Excel: File kemungkinan adalah format XML lama (misalnya, Excel 2003 XML) yang tidak didukung langsung oleh XSSFWorkbook/HSSFWorkbook via WorkbookFactory.create. Coba simpan sebagai .xlsx atau .xls standar. Pesan: ${e.message}", e)
+                Log.e(TAG, "Error parsing Excel: Format file mungkin tidak didukung. Pesan: ${e.message}", e)
                 ParseResult.Error("Gagal memproses file Excel. Format mungkin tidak didukung atau file rusak: ${e.message}")
             } catch (e: Exception) {
                 Log.e(TAG, "Error fatal saat parsing Excel: ${e.message}", e)
                 ParseResult.Error("Gagal memproses file Excel: ${e.message}")
             } finally {
-                // Tutup input stream jika tidak ditutup oleh WorkbookFactory.create
-                // Namun, Workbook.use{} harusnya sudah menanganinya.
-                // Jika Anda menggunakan PushbackInputStream dan tidak yakin, Anda bisa menutupnya di sini.
                 try {
                     pushbackInputStream.close()
                 } catch (ioe: IOException) {

@@ -17,7 +17,18 @@ import com.example.aplikasistockopnameperpus.databinding.ActivityRadarBinding
 import com.example.aplikasistockopnameperpus.fragment.SelectTagDialogFragment // Pastikan import ini benar
 import com.example.aplikasistockopnameperpus.viewmodel.RadarViewModel
 
-// IMPLEMENTASIKAN INTERFACE LISTENER DI SINI
+/**
+ * Activity yang menampilkan antarmuka radar untuk mencari tag RFID.
+ *
+ * Activity ini memungkinkan pengguna untuk:
+ * - Memulai dan menghentikan pemindaian RFID.
+ * - Mencari tag RFID tertentu berdasarkan EPC.
+ * - Menampilkan tag yang terdeteksi pada tampilan radar.
+ * - Mengatur parameter pencarian.
+ *
+ * @property binding Binding untuk layout activity_radar.
+ * @property radarViewModel ViewModel yang menangani logika bisnis untuk radar.
+ */
 class RadarActivity : AppCompatActivity(), SelectTagDialogFragment.OnTagSelectedListener {
 
     private lateinit var binding: ActivityRadarBinding
@@ -31,6 +42,11 @@ class RadarActivity : AppCompatActivity(), SelectTagDialogFragment.OnTagSelected
         // ------------------------------------------
     }
 
+    /**
+     * Dipanggil saat activity dibuat.
+     *
+     * @param savedInstanceState State yang disimpan dari instance sebelumnya.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityRadarBinding.inflate(layoutInflater)
@@ -41,11 +57,17 @@ class RadarActivity : AppCompatActivity(), SelectTagDialogFragment.OnTagSelected
         observeViewModel()
     }
 
+    /**
+     * Mengatur toolbar untuk activity.
+     */
     private fun setupToolbar() {
         setSupportActionBar(binding.toolbarRadar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
     }
 
+    /**
+     * Mengatur listener untuk semua view yang interaktif.
+     */
     private fun setupListeners() {
         binding.buttonSelectTagFromListRadar.setOnClickListener {
             showSelectTagDialog()
@@ -75,6 +97,9 @@ class RadarActivity : AppCompatActivity(), SelectTagDialogFragment.OnTagSelected
         })
     }
 
+    /**
+     * Mengamati perubahan pada LiveData di [radarViewModel].
+     */
     private fun observeViewModel() {
         radarViewModel.targetEpcForRadar.observe(this) { epc ->
             if (binding.editTextEpcTargetRadar.text.toString() != (epc ?: "")) {
@@ -159,7 +184,13 @@ class RadarActivity : AppCompatActivity(), SelectTagDialogFragment.OnTagSelected
         }
     }
 
-    // --- TAMBAHKAN METODE onKeyDown dan handlePhysicalTriggerPress ---
+    /**
+     * Menangani event penekanan tombol fisik.
+     *
+     * @param keyCode Kode tombol yang ditekan.
+     * @param event Event penekanan tombol.
+     * @return `true` jika event ditangani, `false` jika tidak.
+     */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (event == null) return super.onKeyDown(keyCode, event)
 
@@ -175,6 +206,9 @@ class RadarActivity : AppCompatActivity(), SelectTagDialogFragment.OnTagSelected
         return super.onKeyDown(keyCode, event)
     }
 
+    /**
+     * Menangani logika saat tombol fisik trigger ditekan.
+     */
     private fun handlePhysicalTriggerPress() {
         if (radarViewModel.isTracking.value == true) {
             Log.d(TAG, "Physical trigger: Stopping radar tracking.")
@@ -187,19 +221,32 @@ class RadarActivity : AppCompatActivity(), SelectTagDialogFragment.OnTagSelected
             radarViewModel.startTracking(this.applicationContext) // Gunakan applicationContext jika aman
         }
     }
-    // -------------------------------------------------------------
 
+    /**
+     * Menampilkan dialog untuk memilih tag.
+     */
     private fun showSelectTagDialog() {
         val dialogFragment = SelectTagDialogFragment.newInstance()
         dialogFragment.listener = this
         dialogFragment.show(supportFragmentManager, SelectTagDialogFragment.TAG)
     }
 
+    /**
+     * Callback yang dipanggil saat tag dipilih dari dialog.
+     *
+     * @param selectedEpc EPC dari tag yang dipilih.
+     */
     override fun onTagSelected(selectedEpc: String) {
         radarViewModel.setTargetEpc(selectedEpc)
         Toast.makeText(this, getString(R.string.toast_epc_selected, selectedEpc), Toast.LENGTH_SHORT).show()
     }
 
+    /**
+     * Menangani item menu yang dipilih.
+     *
+     * @param item Item menu yang dipilih.
+     * @return `true` jika item ditangani, `false` jika tidak.
+     */
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         if (item.itemId == android.R.id.home) {
             onBackPressedDispatcher.onBackPressed()
@@ -208,6 +255,9 @@ class RadarActivity : AppCompatActivity(), SelectTagDialogFragment.OnTagSelected
         return super.onOptionsItemSelected(item)
     }
 
+    /**
+     * Dipanggil saat activity dijeda.
+     */
     override fun onPause() {
         super.onPause()
         if (radarViewModel.isTracking.value == true) {

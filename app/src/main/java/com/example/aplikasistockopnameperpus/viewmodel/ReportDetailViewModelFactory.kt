@@ -4,6 +4,14 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 
+/**
+ * Factory untuk membuat instance [ReportDetailViewModel].
+ *
+ * Diperlukan untuk menyediakan dependensi (application dan reportId) ke konstruktor ViewModel.
+ *
+ * @property application Instance aplikasi.
+ * @property reportId ID dari laporan yang akan ditampilkan.
+ */
 class ReportDetailViewModelFactory(
     private val application: Application,
     private val reportId: Long

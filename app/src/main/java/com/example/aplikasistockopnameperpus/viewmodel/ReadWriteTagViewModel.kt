@@ -14,48 +14,93 @@ import com.example.aplikasistockopnameperpus.data.repository.BookRepository // I
 import com.example.aplikasistockopnameperpus.util.RealtimeStreamManager // Import baru
 import kotlinx.coroutines.launch // Pastikan import ini ada
 
+/**
+ * ViewModel untuk fungsionalitas Baca, Tulis, dan Kunci Tag RFID.
+ *
+ * ViewModel ini mengelola semua logika bisnis dan state UI yang terkait dengan interaksi
+ * langsung dengan tag UHF, seperti:
+ * - Membaca EPC tag tunggal atau secara kontinu (inventory).
+ * - Menargetkan tag spesifik untuk operasi lebih lanjut.
+ * - Menulis data EPC baru ke tag.
+ * - Mengunci (lock) memory bank pada tag.
+ *
+ * Ia berkomunikasi dengan [ChainwaySDKManager] untuk semua operasi perangkat keras
+ * dan mengekspos hasilnya ke UI melalui [LiveData].
+ *
+ * @param application Instance [Application] untuk mengakses singleton seperti repository dan SDK manager.
+ */
 class ReadWriteTagViewModel(application: Application) : AndroidViewModel(application) {
 
+    /** Instance SDK Manager untuk kontrol perangkat keras UHF. */
     private val sdkManager: ChainwaySDKManager = (application as MyApplication).sdkManager
+    /** Instance Repository untuk mengakses data buku dari database lokal. */
     private val bookRepository: BookRepository = (application as MyApplication).bookRepository
+    /** Instance untuk mengirim data real-time ke PC. */
     private val realtimeStreamManager: RealtimeStreamManager = (application as MyApplication).realtimeStreamManager
+    /** Cache untuk EPC yang sudah dikirim ke PC untuk menghindari duplikasi. */
     private val sentEpcCache = mutableSetOf<String>()
 
     // === LiveData untuk UI ===
+    /** [LiveData] privat untuk EPC terakhir yang berhasil dibaca dalam mode tunggal. */
     private val _lastReadEpc = MutableLiveData<String?>()
+    /** [LiveData] publik, diekspos ke UI untuk menampilkan EPC terakhir yang dibaca. */
     val lastReadEpc: LiveData<String?> = _lastReadEpc
 
+    /** [LiveData] privat yang berisi set EPC unik yang terkumpul selama pembacaan kontinu. */
     private val _continuousEpcList = MutableLiveData<Set<String>>(emptySet())
+    /** [LiveData] publik untuk daftar EPC yang dibaca secara kontinu. */
     val continuousEpcList: LiveData<Set<String>> = _continuousEpcList
 
+    /** [LiveData] privat yang menandakan apakah mode pembacaan kontinu sedang aktif. */
     private val _isReadingContinuous = MutableLiveData(false)
+    /** [LiveData] publik untuk status pembacaan kontinu. */
     val isReadingContinuous: LiveData<Boolean> = _isReadingContinuous
 
+    /** [LiveData] privat untuk pesan error yang terkait dengan operasi pembacaan. */
     private val _readError = MutableLiveData<String?>()
+    /** [LiveData] publik untuk menampilkan pesan error pembacaan di UI. */
     val readError: LiveData<String?> = _readError
 
+    /** [LiveData] privat untuk EPC dari tag yang ditargetkan untuk operasi tulis/kunci. */
     private val _targetTagEpc = MutableLiveData<String?>() // EPC dari tag yang dibaca untuk operasi tulis/lock
+    /** [LiveData] publik untuk EPC tag target. */
     val targetTagEpc: LiveData<String?> = _targetTagEpc
 
+    /** [LiveData] privat untuk status operasi tulis (sukses/gagal, pesan). */
     private val _writeStatus = MutableLiveData<Pair<Boolean, String?>>() // Status operasi tulis (sukses/gagal, pesan)
+    /** [LiveData] publik untuk status operasi tulis. */
     val writeStatus: LiveData<Pair<Boolean, String?>> = _writeStatus
 
+    /** [LiveData] privat untuk status operasi kunci (lock). */
     private val _lockStatus = MutableLiveData<Pair<Boolean, String?>>() // Status operasi lock
+    /** [LiveData] publik untuk status operasi kunci. */
     val lockStatus: LiveData<Pair<Boolean, String?>> = _lockStatus
 
+    /** [LiveData] privat yang menandakan apakah ada operasi SDK yang sedang berjalan. */
     private val _isLoading = MutableLiveData<Boolean>(false)
+    /** [LiveData] publik untuk menampilkan/menyembunyikan indikator loading. */
     val isLoading: LiveData<Boolean> = _isLoading
 
+    /** [LiveData] privat untuk status koneksi reader UHF. */
     private val _isReaderReady = MutableLiveData<Boolean>(sdkManager.isDeviceReady("uhf"))
+    /** [LiveData] publik untuk status koneksi reader. */
     val isReaderReady: LiveData<Boolean> = _isReaderReady
 
 
+    /**
+     * Blok inisialisasi ViewModel.
+     * Mengatur listener untuk callback dari SDK dan memperbarui status awal reader.
+     */
     init {
         Log.d(TAG, "ViewModel initialized. Setting up SDK listeners.")
         setupSdkListeners()
         _isReaderReady.postValue(sdkManager.isDeviceReady("uhf")) // Update awal
     }
 
+    /**
+     * Mengatur semua listener (callback) dari [ChainwaySDKManager].
+     * Ini adalah jembatan antara event dari perangkat keras dan logika di ViewModel.
+     */
     private fun setupSdkListeners() {
         sdkManager.onDeviceStatusChanged = { isConnected, deviceType ->
             if (deviceType == "UHF") {
@@ -171,6 +216,11 @@ class ReadWriteTagViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    /**
+     * Mengirim item code dari buku yang EPC-nya dipindai ke PC melalui [RealtimeStreamManager].
+     * Menggunakan cache untuk memastikan EPC yang sama tidak dikirim berulang kali.
+     * @param epc EPC yang dipindai.
+     */
     private fun sendItemCodeToPc(epc: String) {
         if (sentEpcCache.contains(epc)){
             return
@@ -189,6 +239,11 @@ class ReadWriteTagViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    /**
+     * Menghentikan semua operasi SDK yang sedang berjalan dan mereset state UI.
+     * Biasanya dipanggil saat reader terputus koneksinya.
+     * @param errorMessage Pesan error yang akan ditampilkan di UI.
+     */
     private fun stopAllOperationsAndNotify(errorMessage: String) {
         sdkManager.stopUhfOperation()
         _isReadingContinuous.postValue(false)
@@ -201,6 +256,10 @@ class ReadWriteTagViewModel(application: Application) : AndroidViewModel(applica
         _continuousEpcList.postValue(emptySet()) // Kosongkan daftar kontinu
     }
 
+    /**
+     * Memulai operasi pembacaan tag RFID.
+     * @param continuous `true` untuk memulai pembacaan kontinu (inventory), `false` untuk membaca satu tag terdekat.
+     */
     fun startReading(continuous: Boolean) {
         if (_isReaderReady.value != true) {
             _readError.postValue(getApplication<Application>().getString(R.string.reader_not_ready))
@@ -232,6 +291,9 @@ class ReadWriteTagViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    /**
+     * Menghentikan operasi pembacaan kontinu yang sedang berjalan.
+     */
     fun stopContinuousReading() {
         // Hanya hentikan jika memang sedang membaca (baik kontinu maupun proses loading lainnya)
         if (_isReadingContinuous.value == true || _isLoading.value == true) {
@@ -244,6 +306,10 @@ class ReadWriteTagViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    /**
+     * Membaca satu tag terdekat secara spesifik untuk dijadikan target
+     * operasi tulis (write) atau kunci (lock).
+     */
     fun readTargetTagForWrite() {
         if (_isReaderReady.value != true) {
             _writeStatus.postValue(Pair(false, getApplication<Application>().getString(R.string.reader_not_ready)))
@@ -268,6 +334,12 @@ class ReadWriteTagViewModel(application: Application) : AndroidViewModel(applica
         // Hasil akan ditangani oleh onSingleUhfTagEpcRead / onSingleUhfTagReadFailed
     }
 
+    /**
+     * Menulis data EPC baru ke tag RFID.
+     * @param targetEpcFilter EPC dari tag target (opsional, jika null akan menulis ke tag terdekat).
+     * @param newEpcHex Data EPC baru dalam format Heksadesimal (harus 24 karakter).
+     * @param accessPasswordHex Password akses dalam format Heksadesimal (default "00000000").
+     */
     fun writeEpcToTag(targetEpcFilter: String?, newEpcHex: String, accessPasswordHex: String) {
         if (_isReaderReady.value != true) {
             _writeStatus.postValue(Pair(false, getApplication<Application>().getString(R.string.reader_not_ready)))
@@ -299,6 +371,13 @@ class ReadWriteTagViewModel(application: Application) : AndroidViewModel(applica
         // Hasilnya akan ditangani oleh onTagWriteSuccess / onTagWriteFailed
     }
 
+    /**
+     * Mengunci memory bank pada tag RFID target.
+     * @param targetEpcFilter EPC dari tag yang akan dikunci (wajib).
+     * @param accessPasswordHex Password akses dalam format Heksadesimal.
+     * @param lockBankInt Kode integer untuk memory bank yang akan dikunci.
+     * @param lockActionInt Kode integer untuk tipe kunci yang akan diterapkan.
+     */
     fun lockTagMemory(
         targetEpcFilter: String?, // EPC tag yang akan di-lock
         accessPasswordHex: String,
@@ -336,12 +415,20 @@ class ReadWriteTagViewModel(application: Application) : AndroidViewModel(applica
         // Hasilnya akan ditangani oleh onTagLockSuccess / onTagLockFailed
     }
 
+    /**
+     * Membersihkan daftar EPC yang terkumpul dari pembacaan kontinu di UI.
+     */
     fun clearContinuousListFromUI() {
         _continuousEpcList.postValue(emptySet())
         // _lastReadEpc.postValue(null) // Opsional, tidak selalu perlu di-clear di sini
         Log.d(TAG, "Continuous EPC list cleared from ViewModel.")
     }
 
+    /**
+     * Dipanggil saat ViewModel akan dihancurkan.
+     * Membersihkan semua resource, terutama menghentikan operasi SDK
+     * dan melepaskan semua listener untuk mencegah memory leak.
+     */
     override fun onCleared() {
         super.onCleared()
         Log.d(TAG, "ViewModel Cleared. Stopping SDK operations and clearing listeners.")
@@ -362,6 +449,7 @@ class ReadWriteTagViewModel(application: Application) : AndroidViewModel(applica
     }
 
     companion object {
+        /** Tag konstan untuk logging dari ViewModel ini. */
         private const val TAG = "RWTViewModel" // Tag untuk logging ViewModel ini
     }
 }

@@ -1,18 +1,14 @@
 package com.example.aplikasistockopnameperpus.model
-// File: MenuItem.kt (misalnya di package model)
+
+/**
+ * Merepresentasikan satu item dalam menu utama aplikasi.
+ *
+ * @property title Teks yang akan ditampilkan untuk item menu.
+ * @property iconResId Resource ID dari ikon drawable untuk item menu.
+ * @property actionId Aksi [MenuAction] yang akan dieksekusi saat item ini dipilih.
+ */
 data class MenuItem(
     val title: String,
-    val iconResId: Int, // Resource ID untuk ikon drawable
-    val actionId: MenuAction // Enum atau konstanta untuk identifikasi aksi
+    val iconResId: Int,
+    val actionId: MenuAction
 )
-
-// Enum untuk aksi menu (bisa Anda kembangkan)
-//enum class MenuAction {
-//    IMPORT_EXPORT,
-//    STOCK_OPNAME,
-//    REPORT,
-//    READ_WRITE_TAG,
-//    RADAR,
-//    SETUP
-    // Tambahkan aksi lain jika perlu
-//}

@@ -14,12 +14,24 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.aplikasistockopnameperpus.R
-import com.example.aplikasistockopnameperpus.ReadWriteTagActivity // Import Activity Induk
+import com.example.aplikasistockopnameperpus.ReadWriteTagActivity
 import com.example.aplikasistockopnameperpus.databinding.FragmentReadTagBinding
-import com.example.aplikasistockopnameperpus.interfaces.PhysicalTriggerListener // Import interface
+import com.example.aplikasistockopnameperpus.interfaces.PhysicalTriggerListener
 import com.example.aplikasistockopnameperpus.viewmodel.ReadWriteTagViewModel
 
-class ReadTagFragment : Fragment(), PhysicalTriggerListener { // Implementasi interface
+/**
+ * Fragment untuk fungsionalitas membaca tag RFID.
+ *
+ * Menangani UI untuk mode baca tunggal dan kontinu, menampilkan hasil pembacaan,
+ * dan mendelegasikan aksi ke [ReadWriteTagViewModel].
+ *
+ * @property _binding Binding untuk layout fragment (nullable).
+ * @property binding Versi non-null dari _binding.
+ * @property viewModel ViewModel yang di-share dengan activity induk.
+ * @property epcListAdapter Adapter untuk menampilkan daftar EPC yang dibaca secara kontinu.
+ * @property parentActivity Referensi ke activity induk ([ReadWriteTagActivity]).
+ */
+class ReadTagFragment : Fragment(), PhysicalTriggerListener {
 
     private var _binding: FragmentReadTagBinding? = null
     private val binding get() = _binding!!
@@ -27,8 +39,9 @@ class ReadTagFragment : Fragment(), PhysicalTriggerListener { // Implementasi in
     private val viewModel: ReadWriteTagViewModel by activityViewModels()
     private lateinit var epcListAdapter: MySimpleStringAdapter
 
-    private var parentActivity: ReadWriteTagActivity? = null // Referensi ke Activity
+    private var parentActivity: ReadWriteTagActivity? = null
 
+    /** Dipanggil saat fragment di-attach ke context. */
     override fun onAttach(context: Context) {
         super.onAttach(context)
         if (context is ReadWriteTagActivity) {
@@ -38,6 +51,7 @@ class ReadTagFragment : Fragment(), PhysicalTriggerListener { // Implementasi in
         }
     }
 
+    /** Membuat dan mengembalikan view untuk fragment. */
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
@@ -46,32 +60,35 @@ class ReadTagFragment : Fragment(), PhysicalTriggerListener { // Implementasi in
         return binding.root
     }
 
+    /** Dipanggil setelah view dibuat. */
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         setupUI()
         observeViewModel()
     }
 
+    /** Dipanggil saat fragment menjadi visible. Mendaftarkan listener untuk trigger fisik. */
     override fun onResume() {
         super.onResume()
         Log.d("ReadTagFragment", "onResume - Mendaftarkan diri sebagai active trigger listener.")
         parentActivity?.setActiveTriggerListener(this)
     }
 
-    // --- HANYA SATU IMPLEMENTASI onPause YANG BENAR ---
+    /** Dipanggil saat fragment tidak lagi visible. Membatalkan pendaftaran listener dan menghentikan pembacaan. */
     override fun onPause() {
         super.onPause()
         Log.d("ReadTagFragment", "onPause - Membatalkan pendaftaran listener dan menghentikan pembacaan.")
         parentActivity?.setActiveTriggerListener(null)
-        viewModel.stopContinuousReading() // Panggil stopContinuousReading dari ViewModel
+        viewModel.stopContinuousReading()
     }
-    // ---------------------------------------------------
 
+    /** Dipanggil saat fragment di-detach dari activity. */
     override fun onDetach() {
         super.onDetach()
-        parentActivity = null // Hindari memory leak
+        parentActivity = null
     }
 
+    /** Menginisialisasi komponen UI dan listener-nya. */
     private fun setupUI() {
         epcListAdapter = MySimpleStringAdapter(mutableListOf())
         binding.recyclerViewReadEpcs.layoutManager = LinearLayoutManager(requireContext())
@@ -102,42 +119,36 @@ class ReadTagFragment : Fragment(), PhysicalTriggerListener { // Implementasi in
         }
 
         binding.buttonStartRead.setOnClickListener {
-            Log.d("ReadTagFragment", "Tombol UI Start/Single Read diklik.")
             handleReadAction()
         }
 
         binding.buttonStopRead.setOnClickListener {
-            Log.d("ReadTagFragment", "Tombol UI Stop Read diklik.")
             viewModel.stopContinuousReading()
         }
 
         binding.buttonClearList.setOnClickListener {
-            Log.d("ReadTagFragment", "Tombol UI Clear List diklik.")
             epcListAdapter.clearItems()
             viewModel.clearContinuousListFromUI()
             binding.textViewLastEpcValue.text = ""
         }
     }
 
+    /** Menangani logika saat tombol baca/stop utama ditekan. */
     private fun handleReadAction() {
-        if (!isAdded || context == null) {
-            Log.w("ReadTagFragment", "Aksi baca diabaikan, fragment tidak ter-attach atau context null.")
-            return
-        }
+        if (!isAdded) return
 
         val isContinuousMode = binding.radioButtonContinuousRead.isChecked
         val isCurrentlyReading = viewModel.isReadingContinuous.value ?: false
         val isLoading = viewModel.isLoading.value ?: false
 
         if (isCurrentlyReading || (isLoading && !isContinuousMode)) {
-            Log.d("ReadTagFragment", "handleReadAction: Menghentikan pembacaan.")
             viewModel.stopContinuousReading()
         } else {
-            Log.d("ReadTagFragment", "handleReadAction: Memulai pembacaan (kontinu: $isContinuousMode).")
             viewModel.startReading(isContinuousMode)
         }
     }
 
+    /** Mengamati perubahan data dari [viewModel] dan memperbarui UI. */
     private fun observeViewModel() {
         viewModel.lastReadEpc.observe(viewLifecycleOwner) { epc ->
             if (! (viewModel.isLoading.value == true && viewModel.isReadingContinuous.value == true && epc.isNullOrEmpty()) ) {
@@ -158,7 +169,7 @@ class ReadTagFragment : Fragment(), PhysicalTriggerListener { // Implementasi in
 
         viewModel.readError.observe(viewLifecycleOwner) { errorMsg ->
             errorMsg?.let {
-                if (isAdded && context != null) {
+                if (isAdded) {
                     Toast.makeText(requireContext(), it, Toast.LENGTH_LONG).show()
                 }
                 binding.textViewStatus.text = getString(R.string.status_error)
@@ -167,6 +178,7 @@ class ReadTagFragment : Fragment(), PhysicalTriggerListener { // Implementasi in
         }
     }
 
+    /** Memperbarui status UI (tombol, teks, status) berdasarkan state pembacaan. */
     private fun updateUIBasedOnScanState() {
         val isLoading = viewModel.isLoading.value ?: false
         val isReadingContinuous = viewModel.isReadingContinuous.value ?: false
@@ -205,34 +217,30 @@ class ReadTagFragment : Fragment(), PhysicalTriggerListener { // Implementasi in
             (0 until binding.radioGroupReadMode.childCount).forEach {
                 binding.radioGroupReadMode.getChildAt(it).isEnabled = true
             }
-
-            if (binding.textViewLastEpcValue.text == getString(R.string.status_membaca) &&
-                !binding.radioButtonContinuousRead.isChecked && viewModel.lastReadEpc.value.isNullOrEmpty()) {
-                // binding.textViewLastEpcValue.text = getString(R.string.no_tag_found_placeholder)
-            }
         }
     }
 
+    /** Dipanggil saat view dari fragment dihancurkan. */
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
-        Log.d("ReadTagFragment", "onDestroyView.")
     }
 
+    /** Implementasi dari [PhysicalTriggerListener] untuk menangani penekanan tombol fisik. */
     override fun onPhysicalTriggerPressed() {
         Log.i("ReadTagFragment", "Tombol fisik ditekan di ReadTagFragment.")
-        if (!isAdded || context == null) {
-            Log.w("ReadTagFragment", "Tombol fisik diabaikan, fragment tidak ter-attach atau context null.")
-            return
+        if (isAdded) {
+            handleReadAction()
         }
-        handleReadAction()
     }
 
     companion object {
+        /** Factory method untuk membuat instance baru dari fragment ini. */
         @JvmStatic
         fun newInstance() = ReadTagFragment()
     }
 
+    /** Adapter sederhana untuk menampilkan daftar string dengan DiffUtil. */
     class MySimpleStringAdapter(private var items: MutableList<String>) :
         RecyclerView.Adapter<MySimpleStringAdapter.ViewHolder>() {
 
