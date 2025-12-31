@@ -1,3 +1,20 @@
+/**
+ * @file BookCheckViewModel.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief Menyediakan data dan menangani logika bisnis untuk layar "Cek Detail Buku".
+ *
+ * @description
+ * Anggap file ini sebagai "Otak dari Layar Cek Buku". ViewModel ini bertindak sebagai
+ * perantara antara `BookCheckActivity` (UI), `BookRepository` (data), dan
+ * `ChainwaySDKManager` (perangkat keras).
+ *
+ * Tugas utamanya adalah mengelola state UI ([BookCheckUiState]), menangani logika
+ * untuk memulai dan menghentikan pemindaian UHF atau Barcode, memproses data hasil
+ * pindaian untuk mencari buku di database, dan melaporkan hasilnya kembali ke UI.
+ */
 package com.example.aplikasistockopnameperpus.viewmodel
 
 import android.app.Application
@@ -19,14 +36,29 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * Merepresentasikan berbagai kemungkinan state dari UI layar Cek Buku.
+ */
 sealed class BookCheckUiState {
+    /** State awal, UI siap untuk memulai pemindaian. */
     data object Idle : BookCheckUiState()
+    /** State saat pemindaian aktif dan sedang menunggu hasil atau sedang memproses data. */
     data object Searching : BookCheckUiState()
+    /** State saat buku berhasil ditemukan di database. */
     data class BookFound(val book: BookMaster) : BookCheckUiState()
+    /** State saat buku tidak ditemukan di database setelah pencarian. */
     data class BookNotFound(val searchedIdentifier: String) : BookCheckUiState()
+    /** State saat terjadi kesalahan. */
     data class Error(val message: String) : BookCheckUiState()
 }
 
+/**
+ * ViewModel untuk `BookCheckActivity`.
+ *
+ * @param application Referensi ke Application untuk mengakses konteks dan resource global.
+ * @param bookRepository Repositori untuk mengakses data buku.
+ * @param sdkManager Manajer untuk berinteraksi dengan perangkat keras pemindai.
+ */
 class BookCheckViewModel(
     application: Application,
     private val bookRepository: BookRepository,
@@ -59,29 +91,25 @@ class BookCheckViewModel(
 
     init {
         _statusMessage.value = getApplication<Application>().getString(R.string.status_ready_to_scan_book)
-        _isUhfModeSelectedByUi.value = false // Default ke Barcode (Switch OFF)
+        _isUhfModeSelectedByUi.value = false // Default ke mode Barcode (Switch OFF)
         setupSdkListeners()
     }
 
+    /**
+     * Mengatur semua listener untuk callback dari [ChainwaySDKManager].
+     * Ini adalah cara ViewModel menerima event dari perangkat keras.
+     */
     private fun setupSdkListeners() {
         sdkManager.onBarcodeScanned = { barcodeData ->
             Log.d(TAG, "CB: onBarcodeScanned - Data: $barcodeData, Active (VM): ${_isBarcodeScanningForCheckActive.value}, Method: $currentActiveScanMethod")
-            // Pengecekan currentActiveScanMethod == ScanMethod.BARCODE masih penting
             if (_isBarcodeScanningForCheckActive.value == true && currentActiveScanMethod == ScanMethod.BARCODE) {
-                // TIDAK PERLU sdkManager.stopBarcodeScan() di sini LAGI.
-                // ChainwaySDKManager (dalam setupBarcodeListener-nya) seharusnya sudah memanggil
-                // stopBarcodeScan() internalnya yang akan stopScan DAN close modul.
-                // Jika Anda memanggilnya lagi di sini, itu bisa menyebabkan close() dipanggil dua kali
-                // atau mencoba stop pada modul yang sudah distop/diclose.
-
                 _isBarcodeScanningForCheckActive.postValue(false)
                 val methodForProcessing = currentActiveScanMethod
                 currentActiveScanMethod = null
-
                 _statusMessage.postValue(getApplication<Application>().getString(R.string.status_processing_barcode, barcodeData))
                 processIdentifier(barcodeData, methodForProcessing ?: ScanMethod.BARCODE)
             } else {
-                Log.w(TAG, "BookCheck: Barcode scan received but ViewModel not in correct active scanning state (Active: ${_isBarcodeScanningForCheckActive.value}, Method: $currentActiveScanMethod).")
+                Log.w(TAG, "BookCheck: Barcode scan diterima tapi ViewModel tidak dalam state pemindaian yang benar.")
             }
         }
 
@@ -89,15 +117,13 @@ class BookCheckViewModel(
             Log.d(TAG, "CB: onSingleUhfTagEpcRead - EPC: $epc, Active: ${_isUhfScanningForCheckActive.value}, Method: $currentActiveScanMethod")
             if (_isUhfScanningForCheckActive.value == true && currentActiveScanMethod == ScanMethod.UHF) {
                 singleUhfScanTimeoutJob?.cancel()
-                // SDK sudah berhenti sendiri (asumsi dari readSingleUhfTagEpcNearby)
-                _isUhfScanningForCheckActive.postValue(false) // Update LiveData
+                _isUhfScanningForCheckActive.postValue(false)
                 val methodForProcessing = currentActiveScanMethod
-                currentActiveScanMethod = null // Bersihkan state internal
-
+                currentActiveScanMethod = null
                 _statusMessage.postValue(getApplication<Application>().getString(R.string.status_processing_epc, epc))
                 processIdentifier(epc, methodForProcessing ?: ScanMethod.UHF)
             } else {
-                Log.w(TAG, "BookCheck: Single UHF tag received but not in the correct active state.")
+                Log.w(TAG, "BookCheck: Tag UHF tunggal diterima tapi tidak dalam state aktif yang benar.")
             }
         }
 
@@ -107,8 +133,9 @@ class BookCheckViewModel(
                 singleUhfScanTimeoutJob?.cancel()
                 _isUhfScanningForCheckActive.postValue(false)
                 currentActiveScanMethod = null
-                _uiState.postValue(BookCheckUiState.Error(getApplication<Application>().getString(R.string.status_scan_failed, errorMessage)))
-                _statusMessage.postValue(getApplication<Application>().getString(R.string.status_scan_failed, errorMessage))
+                val errorText = getApplication<Application>().getString(R.string.status_scan_failed, errorMessage)
+                _uiState.postValue(BookCheckUiState.Error(errorText))
+                _statusMessage.postValue(errorText)
             }
         }
 
@@ -124,14 +151,14 @@ class BookCheckViewModel(
             }
             if (wasActive || _uiState.value is BookCheckUiState.Searching) {
                 if (currentActiveScanMethod != null) currentActiveScanMethod = null
-                _uiState.postValue(BookCheckUiState.Error(getApplication<Application>().getString(R.string.sdk_error_prefix, sdkErrorMessage)))
-                _statusMessage.postValue(getApplication<Application>().getString(R.string.sdk_error_prefix, sdkErrorMessage))
+                val errorText = getApplication<Application>().getString(R.string.sdk_error_prefix, sdkErrorMessage)
+                _uiState.postValue(BookCheckUiState.Error(errorText))
+                _statusMessage.postValue(errorText)
             }
         }
 
         sdkManager.onUhfOperationStopped = {
             Log.d(TAG, "CB: onUhfOperationStopped - Active: ${_isUhfScanningForCheckActive.value}, Method: $currentActiveScanMethod")
-            // Ini biasanya untuk inventory mode, tapi bisa juga sebagai fallback jika readSingle tidak bersih.
             if (currentActiveScanMethod == ScanMethod.UHF && _isUhfScanningForCheckActive.value == true) {
                 singleUhfScanTimeoutJob?.cancel()
                 _isUhfScanningForCheckActive.postValue(false)
@@ -144,24 +171,30 @@ class BookCheckViewModel(
         }
     }
 
+    /**
+     * Mengatur mode pemindaian (UHF atau Barcode) berdasarkan pilihan dari UI (misalnya, Switch).
+     * Jika ada pemindaian yang sedang aktif, pemindaian tersebut akan dihentikan sebelum beralih mode.
+     */
     fun setBookCheckScanMode(isUhfSelectedFromUi: Boolean) {
         if (_isUhfModeSelectedByUi.value != isUhfSelectedFromUi) {
-            Log.d(TAG, "VM: setBookCheckScanMode - To UHF: $isUhfSelectedFromUi")
+            Log.d(TAG, "VM: Mengatur mode scan ke UHF: $isUhfSelectedFromUi")
             if (isUhfSelectedFromUi) {
                 if (_isBarcodeScanningForCheckActive.value == true) {
-                    Log.d(TAG, "VM: Mode UI diubah ke UHF saat Barcode aktif. Menghentikan Barcode scan.")
-                    stopActiveBarcodeScan(true) // true untuk menandakan user initiated stop/switch
+                    stopActiveBarcodeScan(true)
                 }
             } else {
                 if (_isUhfScanningForCheckActive.value == true) {
-                    Log.d(TAG, "VM: Mode UI diubah ke Barcode saat UHF aktif. Menghentikan UHF scan.")
-                    stopActiveUhfScan(true) // true untuk menandakan user initiated stop/switch
+                    stopActiveUhfScan(true)
                 }
             }
             _isUhfModeSelectedByUi.value = isUhfSelectedFromUi
         }
     }
 
+    /**
+     * Memulai atau menghentikan pemindaian berdasarkan mode yang sedang dipilih di UI.
+     * Fungsi ini biasanya dipanggil oleh trigger fisik.
+     */
     fun toggleSelectedBookCheckScan() {
         Log.d(TAG, "VM: toggleSelectedBookCheckScan - Mode UI UHF: ${_isUhfModeSelectedByUi.value}")
         if (_isUhfModeSelectedByUi.value == true) {
@@ -171,44 +204,31 @@ class BookCheckViewModel(
         }
     }
 
-    // Di BookCheckViewModel.kt
+    /**
+     * Menghentikan pemindaian barcode yang sedang aktif.
+     * @param userInitiatedStop `true` jika penghentian diinisiasi oleh pengguna (misal, menekan tombol "Stop").
+     */
     private fun stopActiveBarcodeScan(userInitiatedStop: Boolean = false) {
-        // Periksa flag ViewModel dulu
-        if (_isBarcodeScanningForCheckActive.value == true || sdkManager.isBarcodeDeviceScanning) { // Periksa juga flag SDK jika ViewModel false tapi SDK mungkin masih aktif
-            Log.d(TAG, "VM: stopActiveBarcodeScan - UserInitiated: $userInitiatedStop. VM Active: ${_isBarcodeScanningForCheckActive.value}, SDK Active: ${sdkManager.isBarcodeDeviceScanning}")
-
-            sdkManager.stopBarcodeScan() // Panggil fungsi SDKManager yang sekarang akan stopScan DAN close
-
-            // Update LiveData ViewModel setelah memanggil SDKManager
+        if (_isBarcodeScanningForCheckActive.value == true || sdkManager.isBarcodeDeviceScanning) {
+            Log.d(TAG, "VM: stopActiveBarcodeScan - UserInitiated: $userInitiatedStop")
+            sdkManager.stopBarcodeScan()
             if (_isBarcodeScanningForCheckActive.value == true) {
                 _isBarcodeScanningForCheckActive.postValue(false)
             }
             if (currentActiveScanMethod == ScanMethod.BARCODE) {
                 currentActiveScanMethod = null
             }
-
             if (userInitiatedStop && _uiState.value is BookCheckUiState.Searching) {
-                Log.d(TAG, "VM: stopActiveBarcodeScan - User stop, UIState was Searching, setting to Idle.")
-                // _uiState.value = BookCheckUiState.Idle // Ini akan ditangani oleh clearPreviousResult jika ini adalah bagian dari itu, atau oleh tombol Clear
-                // Untuk user stop langsung, bisa set Idle jika tidak ada hasil yang mau ditampilkan.
-                // Atau, jika ada hasil sebelumnya dan user stop scan baru, biarkan hasil sebelumnya.
-                // Lebih aman untuk membiarkan UI state diatur oleh alur yang lebih besar (misal, tombol clear atau hasil scan baru).
-                // Jika user stop saat searching, dan tidak ada hasil, baru kembali ke Idle.
-                _uiState.postValue(BookCheckUiState.Idle) // Jika user stop saat searching, kembali ke Idle
+                _uiState.postValue(BookCheckUiState.Idle)
                 _statusMessage.postValue(getApplication<Application>().getString(R.string.status_scan_stopped_by_user))
-            }
-            Log.d(TAG, "VM: stopActiveBarcodeScan - Exiting. VM isBarcodeScanning: ${_isBarcodeScanningForCheckActive.value}, SDK isBarcodeDeviceScanning: ${sdkManager.isBarcodeDeviceScanning}")
-        } else {
-            Log.d(TAG, "VM: stopActiveBarcodeScan called but no barcode scan was considered active by ViewModel or SDK.")
-            // Pastikan currentActiveScanMethod juga bersih jika memang tidak ada yang aktif
-            if (currentActiveScanMethod == ScanMethod.BARCODE) {
-                currentActiveScanMethod = null
             }
         }
     }
 
-    // Lakukan penyesuaian serupa untuk stopActiveUhfScan jika perlu,
-// meskipun UHF dengan readSingleUhfTagEpcNearby biasanya lebih bersih dalam hal stop.
+    /**
+     * Menghentikan pemindaian UHF yang sedang aktif.
+     * @param userInitiatedStop `true` jika penghentian diinisiasi oleh pengguna.
+     */
     private fun stopActiveUhfScan(userInitiatedStop: Boolean = false) {
         if (_isUhfScanningForCheckActive.value == true) {
             Log.d(TAG, "VM: stopActiveUhfScan - UserInitiated: $userInitiatedStop")
@@ -218,93 +238,72 @@ class BookCheckViewModel(
             if (currentActiveScanMethod == ScanMethod.UHF) currentActiveScanMethod = null
 
             if (userInitiatedStop && _uiState.value is BookCheckUiState.Searching) {
-                Log.d(TAG, "VM: stopActiveUhfScan - User stop, UIState was Searching, setting to Idle.")
+                Log.d(TAG, "VM: stopActiveUhfScan - Pengguna menghentikan, UIState Searching, diatur ke Idle.")
                 _uiState.value = BookCheckUiState.Idle
                 _statusMessage.value = getApplication<Application>().getString(R.string.status_scan_stopped_by_user)
             }
-            Log.d(TAG, "VM: stopActiveUhfScan - Exiting. isUhfScanning: ${_isUhfScanningForCheckActive.value}")
         }
     }
 
+    /**
+     * Memulai atau menghentikan pemindaian UHF tunggal untuk mencari buku.
+     */
     private fun toggleUhfScanForCheck() {
-        Log.d(TAG, "VM: toggleUhfScanForCheck - Currently Active: ${_isUhfScanningForCheckActive.value}")
         if (_isUhfScanningForCheckActive.value == true) {
-            stopActiveUhfScan(true) // User menekan "Stop"
+            stopActiveUhfScan(true)
         } else {
-            // Memulai scan UHF
-            clearPreviousResult() // PENTING: Hentikan scan lain (jika ada) dan reset state
-            Log.d(TAG, "VM: Ensuring Barcode is stopped before starting UHF. Current SDK Barcode Scanning: ${sdkManager.isBarcodeDeviceScanning}")
-            if (sdkManager.isBarcodeDeviceScanning) { // Periksa status SDK langsung
+            clearPreviousResult()
+            if (sdkManager.isBarcodeDeviceScanning) {
                 sdkManager.stopBarcodeScan()
-                // Mungkin perlu delay sangat singkat di sini jika stopBarcodeScan asinkron
-                // viewModelScope.launch { delay(50) } // HATI-HATI: Hanya jika sangat perlu
             }
             if (!sdkManager.isDeviceReady("uhf")) {
-                _statusMessage.value = getApplication<Application>().getString(R.string.reader_uhf_not_ready)
-                _uiState.value = BookCheckUiState.Error(getApplication<Application>().getString(R.string.reader_uhf_not_ready))
+                val errorText = getApplication<Application>().getString(R.string.reader_uhf_not_ready)
+                _statusMessage.value = errorText
+                _uiState.value = BookCheckUiState.Error(errorText)
                 return
             }
 
-            Log.d(TAG, "VM: Starting Single UHF Scan")
+            Log.d(TAG, "VM: Memulai Scan UHF Tunggal")
             sdkManager.readSingleUhfTagEpcNearby()
             _isUhfScanningForCheckActive.value = true
             currentActiveScanMethod = ScanMethod.UHF
-            _uiState.value = BookCheckUiState.Searching // SET STATE SEARCHING
+            _uiState.value = BookCheckUiState.Searching
             _statusMessage.value = getApplication<Application>().getString(R.string.status_scanning_uhf_for_book_single)
 
             singleUhfScanTimeoutJob?.cancel()
             singleUhfScanTimeoutJob = viewModelScope.launch {
                 delay(SINGLE_SCAN_TIMEOUT_MS)
                 if (_isUhfScanningForCheckActive.value == true && currentActiveScanMethod == ScanMethod.UHF) {
-                    Log.w(TAG, "Timeout waiting for single UHF tag scan.")
-                    // sdkManager.stopUhfOperation(); // Panggil jika readSingle tidak otomatis stop/timeout
-                    _isUhfScanningForCheckActive.postValue(false) // Pastikan flag false
+                    _isUhfScanningForCheckActive.postValue(false)
                     if(currentActiveScanMethod == ScanMethod.UHF) currentActiveScanMethod = null
-                    _uiState.postValue(BookCheckUiState.Error(getApplication<Application>().getString(R.string.status_scan_failed, "Timeout")))
-                    _statusMessage.postValue(getApplication<Application>().getString(R.string.status_scan_failed, "Timeout"))
+                    val timeoutError = getApplication<Application>().getString(R.string.status_scan_failed, "Timeout")
+                    _uiState.postValue(BookCheckUiState.Error(timeoutError))
+                    _statusMessage.postValue(timeoutError)
                 }
             }
         }
     }
 
-    // Di BookCheckViewModel.kt
+    /**
+     * Memulai atau menghentikan pemindaian barcode untuk mencari buku.
+     */
     private fun toggleBarcodeScanForCheck() {
-        Log.d(TAG, "VM: toggleBarcodeScanForCheck - Currently Active (VM): ${_isBarcodeScanningForCheckActive.value}, SDKManager isScanning: ${sdkManager.isBarcodeDeviceScanning}")
-
         if (_isBarcodeScanningForCheckActive.value == true) {
-            stopActiveBarcodeScan(true) // User menekan "Stop"
+            stopActiveBarcodeScan(true)
         } else {
             clearPreviousResult()
-
-            Log.d(TAG, "VM: Ensuring UHF is stopped before starting Barcode. Current SDK UHF Active: ${sdkManager.isUhfDeviceScanning || sdkManager.isUhfRadarActive}")
             if (sdkManager.isUhfDeviceScanning || sdkManager.isUhfRadarActive) {
                 sdkManager.stopUhfOperation()
             }
 
-            // TIDAK PERLU LAGI PENGECEKAN sdkManager.isDeviceReady("barcode") DI SINI.
-            // Biarkan sdkManager.startBarcodeScan() yang mencoba open() dan melaporkan kegagalan jika ada.
-
-            Log.d(TAG, "VM: Attempting to start Barcode Scan via SDKManager.")
-            val startSuccess = sdkManager.startBarcodeScan() // Panggil dan tangkap hasilnya
-
             try {
-                sdkManager.startBarcodeScan() // Panggil fungsi yang bertipe Unit
-
-                // Jika pemanggilan di atas tidak melempar exception, kita anggap perintah start berhasil dikirim.
-                // UI akan diperbarui secara optimis.
+                sdkManager.startBarcodeScan()
                 _isBarcodeScanningForCheckActive.postValue(true)
                 currentActiveScanMethod = ScanMethod.BARCODE
                 _uiState.postValue(BookCheckUiState.Searching)
                 _statusMessage.postValue(getApplication<Application>().getString(R.string.status_scanning_barcode_for_book))
-                Log.i(TAG, "VM: Barcode scan initiated via SDKManager (optimistic update).")
-
             } catch (e: Exception) {
-                // Jika sdkManager.startBarcodeScan() melempar exception (misalnya, saat open() gagal), tangkap di sini.
-                Log.e(TAG, "VM: Exception when calling sdkManager.startBarcodeScan(): ${e.message}", e)
-                _isBarcodeScanningForCheckActive.postValue(false)
-                if (currentActiveScanMethod == ScanMethod.BARCODE) {
-                    currentActiveScanMethod = null
-                }
+                Log.e(TAG, "VM: Exception saat memanggil sdkManager.startBarcodeScan(): ${e.message}", e)
                 val errorMessage = getApplication<Application>().getString(R.string.scanner_barcode_failed_to_start)
                 _statusMessage.postValue(errorMessage)
                 _uiState.postValue(BookCheckUiState.Error(errorMessage))
@@ -312,18 +311,17 @@ class BookCheckViewModel(
         }
     }
 
+    /**
+     * Memproses identifier (EPC atau Barcode) yang diterima untuk mencari buku di database.
+     */
     private fun processIdentifier(identifier: String, method: ScanMethod?) {
-        Log.d(TAG, "VM: processIdentifier - ID: $identifier, Method: $method, Current UIState: ${uiState.value}")
+        Log.d(TAG, "VM: processIdentifier - ID: $identifier, Method: $method")
         if (identifier.isBlank() || method == null) {
             _statusMessage.value = getApplication<Application>().getString(R.string.identifier_empty_received)
-            if (_uiState.value !is BookCheckUiState.Idle) _uiState.value = BookCheckUiState.Idle // Hanya jika belum Idle
-            // Pastikan scan terkait benar-benar berhenti
-            if (method == ScanMethod.UHF && _isUhfScanningForCheckActive.value == true) stopActiveUhfScan()
-            else if (method == ScanMethod.BARCODE && _isBarcodeScanningForCheckActive.value == true) stopActiveBarcodeScan()
+            if (_uiState.value !is BookCheckUiState.Idle) _uiState.value = BookCheckUiState.Idle
             return
         }
 
-        // _uiState sudah Searching dari fungsi toggle, tidak perlu diubah di sini
         _statusMessage.value = getApplication<Application>().getString(R.string.status_searching_book_with_id, identifier)
 
         viewModelScope.launch {
@@ -335,53 +333,61 @@ class BookCheckViewModel(
 
                 if (book != null) {
                     _statusMessage.value = getApplication<Application>().getString(R.string.status_book_found_colon_title, book.title ?: getApplication<Application>().getString(R.string.unknown_title))
-                    _uiState.value = BookCheckUiState.BookFound(book) // LANGSUNG KE HASIL
+                    _uiState.value = BookCheckUiState.BookFound(book)
                 } else {
                     _statusMessage.value = getApplication<Application>().getString(R.string.status_book_not_found_with_id, identifier)
-                    _uiState.value = BookCheckUiState.BookNotFound(identifier) // LANGSUNG KE HASIL
+                    _uiState.value = BookCheckUiState.BookNotFound(identifier)
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error processing identifier '$identifier': ${e.message}", e)
-                _statusMessage.value = getApplication<Application>().getString(R.string.error_processing_identifier, e.localizedMessage ?: "Unknown error")
-                _uiState.value = BookCheckUiState.Error(e.localizedMessage ?: "Terjadi kesalahan saat memproses")
+                Log.e(TAG, "Error memproses identifier '$identifier': ${e.message}", e)
+                val errorText = getApplication<Application>().getString(R.string.error_processing_identifier, e.localizedMessage ?: "Kesalahan tidak diketahui")
+                _statusMessage.value = errorText
+                _uiState.value = BookCheckUiState.Error(errorText)
             }
-            Log.d(TAG, "VM: processIdentifier finished. New UIState: ${uiState.value}")
         }
     }
 
+    /**
+     * Membersihkan hasil pemindaian sebelumnya dan mereset UI ke state Idle.
+     * Juga menghentikan pemindaian aktif jika ada.
+     */
     fun clearPreviousResult() {
-        Log.d(TAG, "VM: clearPreviousResult called. Current BarcodeActive: ${_isBarcodeScanningForCheckActive.value}, UhfActive: ${_isUhfScanningForCheckActive.value}")
-
-        // Panggil stopActive... yang akan memanggil sdkManager.stop... (yang juga close/release)
-        stopActiveUhfScan(false)    // false karena ini dipanggil internal, bukan langsung dari aksi "Clear" UI
-        stopActiveBarcodeScan(false) // false karena ini dipanggil internal
-
+        Log.d(TAG, "VM: clearPreviousResult dipanggil.")
+        stopActiveUhfScan(false)
+        stopActiveBarcodeScan(false)
         currentActiveScanMethod = null
-
-        // Selalu kembali ke Idle jika clearPreviousResult dipanggil,
-        // karena tujuannya adalah membersihkan state untuk operasi berikutnya.
         _uiState.postValue(BookCheckUiState.Idle)
         _statusMessage.postValue(getApplication<Application>().getString(R.string.status_ready_to_scan_book))
-        Log.d(TAG, "VM: clearPreviousResult finished. UIState: ${uiState.value}, BarcodeScanning: ${_isBarcodeScanningForCheckActive.value}, UhfScanning: ${_isUhfScanningForCheckActive.value}")
     }
 
+    /**
+     * Memformat timestamp (Long) menjadi format tanggal yang dapat dibaca untuk ditampilkan di UI.
+     */
     fun formatDisplayDate(timestamp: Long?): String {
         if (timestamp == null || timestamp == 0L) return getApplication<Application>().getString(R.string.text_not_available_short)
         return try {
             val sdf = SimpleDateFormat(Constants.DISPLAY_DATE_TIME_FORMAT, Locale.getDefault())
             sdf.format(Date(timestamp))
         } catch (e: Exception) {
-            Log.e(TAG, "Error formatting date for BookCheck: $timestamp", e)
+            Log.e(TAG, "Error memformat tanggal untuk BookCheck: $timestamp", e)
             getApplication<Application>().getString(R.string.text_not_available_short)
         }
     }
 
+    /**
+     * Dipanggil saat ViewModel dihancurkan. Membersihkan semua resource seperti listener dan coroutine.
+     */
     override fun onCleared() {
         super.onCleared()
         Log.d(TAG, "VM: onCleared.")
         singleUhfScanTimeoutJob?.cancel()
-        stopActiveUhfScan() // Tidak perlu userInitiatedStop true di sini
+        stopActiveUhfScan()
         stopActiveBarcodeScan()
-        // SDK listener akan di-null-kan jika SDKManager dikelola dengan benar
+        // Membersihkan listener SDK untuk mencegah memory leak.
+        sdkManager.onBarcodeScanned = null
+        sdkManager.onSingleUhfTagEpcRead = null
+        sdkManager.onSingleUhfTagReadFailed = null
+        sdkManager.onError = null
+        sdkManager.onUhfOperationStopped = null
     }
 }

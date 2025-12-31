@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.google.android.libraries.mapsplatform.secrets.gradle.plugin)
     alias(libs.plugins.ksp)
     id("kotlin-parcelize")
+    id("org.jetbrains.dokka") version "2.1.0"
 }
 
 android {
@@ -56,6 +57,10 @@ android {
     }
 }
 
+tasks.dokkaHtml.configure {
+    outputDirectory.set(file("../documentaion/html"))
+}
+
 dependencies {
     // Untuk semua file .jar dan .aar di dalam direktori libs
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar", "*.aar"))))
@@ -75,6 +80,9 @@ dependencies {
 
     // Opsional - Kotlin Extensions and Coroutines support for Room
     implementation("androidx.room:room-ktx:$room_version")
+
+    //Untuk dokumentasi dengan Dokka
+    //implementation("org.jetbrains.dokka:dokka-gradle-plugin:2.0.0")
 
     // Untuk file .xls (HSSF)
     implementation("org.apache.poi:poi:5.2.5")

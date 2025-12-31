@@ -1,3 +1,24 @@
+/**
+ * @file ImportExportActivity.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief "Layar Pengelola Data": Antarmuka untuk memasukkan (Impor) dan mengeluarkan (Ekspor) data buku.
+ *
+ * @description
+ * Activity ini berfungsi sebagai pusat sinkronisasi data antara aplikasi dan file dokumen luar.
+ * Di sini, petugas dapat memperbarui koleksi buku secara massal atau mencadangkan laporan hasil kerja.
+ *
+ * Fitur utama:
+ * 1. Impor Master Data: Mengambil daftar buku dari file Excel/CSV untuk dimasukkan ke database aplikasi.
+ * 2. Ekspor Master Data: Menyimpan seluruh daftar buku dari aplikasi ke dalam file dokumen.
+ * 3. Ekspor Hasil Opname: Menyimpan laporan rinci pengerjaan Stock Opname terbaru ke dalam file.
+ *
+ * Seluruh proses pemilihan file menggunakan sistem Android Storage Access Framework (SAF)
+ * agar keamanan data pengguna tetap terjaga.
+ */
+
 package com.example.aplikasistockopnameperpus
 
 import android.net.Uri
@@ -9,42 +30,65 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope // <-- Tambahkan import ini
+import androidx.lifecycle.lifecycleScope
 import com.example.aplikasistockopnameperpus.databinding.ActivityImportExportBinding
 import com.example.aplikasistockopnameperpus.util.FileType
-import com.example.aplikasistockopnameperpus.util.StorageHelper // Pastikan import ini benar
+import com.example.aplikasistockopnameperpus.util.StorageHelper
 import com.example.aplikasistockopnameperpus.viewmodel.ImportExportStatus
 import com.example.aplikasistockopnameperpus.viewmodel.ImportExportViewModel
-import kotlinx.coroutines.launch // <-- Tambahkan import ini
+import kotlinx.coroutines.launch
 
+/**
+ * Kelas UI yang mengelola interaksi tombol dan pemilihan file untuk proses Impor/Ekspor.
+ */
 class ImportExportActivity : AppCompatActivity() {
 
+    /** Objek untuk mengakses elemen tampilan (tombol, teks, progress bar). */
     private lateinit var binding: ActivityImportExportBinding
+
+    /** Objek pengelola logika (ViewModel). */
     private val viewModel: ImportExportViewModel by viewModels()
 
+    /** Peluncur (Launcher) sistem untuk memilih file dari penyimpanan HP. */
     private lateinit var importFileLauncher: ActivityResultLauncher<Array<String>>
+
+    /** Peluncur (Launcher) sistem untuk menentukan lokasi penyimpanan file baru. */
     private lateinit var exportFileLauncher: ActivityResultLauncher<String>
+
+    /** Format file yang sedang dipilih untuk ekspor (Excel/CSV/TXT). */
     private var currentExportType: FileType? = null
+
+    /** Jenis data yang sedang ingin diekspor (Master Data atau Hasil Opname). */
     private var currentExportAction: ExportAction? = null
 
+    /**
+     * Dipanggil saat layar pertama kali dibuat.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityImportExportBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        setupLaunchers()
-        setupClickListeners()
-        observeViewModel()
+        setupLaunchers()      // Menyiapkan peluncur file pemilih
+        setupClickListeners() // Menyiapkan aksi tombol-tombol
+        observeViewModel()    // Memantau status proses dari sistem
     }
 
+    /**
+     * Menyiapkan prosedur pemilihan file (Import) dan pembuatan file (Export).
+     * Prosedur ini otomatis berjalan setelah pengguna memilih file di sistem Android.
+     */
     private fun setupLaunchers() {
+        // Logika saat file untuk Impor terpilih
         importFileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-            uri?.let { selectedUri -> // Ubah nama variabel agar tidak bentrok dengan 'it' di dalam launch
-                // Jalankan dalam coroutine yang terikat dengan lifecycle Activity
+            uri?.let { selectedUri ->
                 lifecycleScope.launch {
+                    // Mendapatkan nama file yang dipilih
                     val fileName = StorageHelper.getFileName(this@ImportExportActivity, selectedUri)
                     binding.textViewSelectedFileImportMaster.text = "File terpilih: ${fileName ?: selectedUri.lastPathSegment ?: "Tidak diketahui"}"
                     binding.buttonStartImportMaster.isEnabled = true
+
+                    // Melaporkan file terpilih ke sistem logika
                     viewModel.setSelectedFileForImport(selectedUri)
                     binding.textViewImportExportStatus.text = "Status: File dipilih, siap untuk import."
                 }
@@ -56,9 +100,11 @@ class ImportExportActivity : AppCompatActivity() {
             }
         }
 
+        // Logika saat lokasi tujuan Ekspor ditentukan oleh pengguna
         exportFileLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri: Uri? ->
             uri?.let { outputUri ->
                 currentExportType?.let { fileType ->
+                    // Menjalankan proses ekspor berdasarkan jenis data yang dipilih
                     when (currentExportAction) {
                         ExportAction.MASTER_DATA -> viewModel.startExportMasterData(outputUri, fileType)
                         ExportAction.OPNAME_RESULT -> viewModel.startExportOpnameResult(outputUri, fileType)
@@ -69,13 +115,24 @@ class ImportExportActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menyiapkan aksi saat setiap tombol di layar ditekan.
+     */
     private fun setupClickListeners() {
+        // Tombol Pilih File Impor
         binding.buttonSelectFileImportMaster.setOnClickListener {
             viewModel.clearSelectedFileForImport()
             binding.textViewImportExportStatus.text = "Status: Memilih file..."
-            importFileLauncher.launch(arrayOf("text/csv", "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/plain", "*/*"))
+            importFileLauncher.launch(arrayOf(
+                "text/csv",
+                "application/vnd.ms-excel",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "text/plain",
+                "*/*"
+            ))
         }
 
+        // Tombol Mulai Impor (dengan konfirmasi)
         binding.buttonStartImportMaster.setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Konfirmasi Import")
@@ -87,19 +144,25 @@ class ImportExportActivity : AppCompatActivity() {
                 .show()
         }
 
+        // Tombol Ekspor Master Data
         binding.buttonExportMasterData.setOnClickListener {
             currentExportAction = ExportAction.MASTER_DATA
             showExportFormatDialog("DataMasterBuku")
         }
 
+        // Tombol Ekspor Hasil Opname
         binding.buttonExportStockOpnameResult.setOnClickListener {
             currentExportAction = ExportAction.OPNAME_RESULT
             showExportFormatDialog("HasilStockOpname")
         }
     }
 
+    /**
+     * Menampilkan pilihan format file (Excel, CSV, TXT) sebelum melakukan ekspor.
+     * @param defaultFileNamePrefix Nama awal file yang disarankan.
+     */
     private fun showExportFormatDialog(defaultFileNamePrefix: String) {
-        val availableFileTypes = FileType.values().filter { it.canExport } // Menggunakan properti canExport
+        val availableFileTypes = FileType.values().filter { it.canExport }
         if (availableFileTypes.isEmpty()) {
             Toast.makeText(this, "Tidak ada format export yang tersedia.", Toast.LENGTH_SHORT).show()
             return
@@ -110,25 +173,23 @@ class ImportExportActivity : AppCompatActivity() {
             .setTitle("Pilih Format Export")
             .setItems(formats) { _, which ->
                 currentExportType = availableFileTypes[which]
-                // Jalankan dalam coroutine untuk mendapatkan nama file jika createPublicExportFile juga suspend
-                // Namun, untuk SAF, nama file sudah disarankan oleh sistem atau dipilih pengguna.
-                // Jika Anda ingin nama default yang lebih dinamis dari StorageHelper (yang suspend),
-                // maka perlu coroutine juga di sini.
-                // Untuk sekarang, kita asumsikan currentExportType.extension tidak suspend.
                 val suggestedName = "$defaultFileNamePrefix.${currentExportType?.extension}"
                 exportFileLauncher.launch(suggestedName)
             }
             .show()
     }
 
+    /**
+     * Menghubungkan tampilan layar dengan aliran informasi dari ViewModel.
+     * Memastikan status loading, sukses, atau error muncul di layar secara real-time.
+     */
     private fun observeViewModel() {
+        // Memantau alamat file yang sedang dipilih
         viewModel.selectedImportFileUri.observe(this) { uri ->
             if (uri == null) {
                 binding.textViewSelectedFileImportMaster.text = "Tidak ada file dipilih"
                 binding.buttonStartImportMaster.isEnabled = false
             } else {
-                // Jika URI di-set dari luar launcher (misalnya dari ViewModel setelah validasi),
-                // kita mungkin perlu memperbarui nama file lagi di sini juga menggunakan coroutine.
                 lifecycleScope.launch {
                     val fileName = StorageHelper.getFileName(this@ImportExportActivity, uri)
                     binding.textViewSelectedFileImportMaster.text = "File terpilih: ${fileName ?: uri.lastPathSegment ?: "Tidak diketahui"}"
@@ -137,9 +198,8 @@ class ImportExportActivity : AppCompatActivity() {
             }
         }
 
-
+        // Memantau jalannya proses Impor (Membaca file)
         viewModel.importStatus.observe(this) { status ->
-            // ... (kode observe importStatus tetap sama) ...
             when (status) {
                 is ImportExportStatus.Loading -> {
                     binding.progressBarImportMaster.visibility = View.VISIBLE
@@ -174,11 +234,10 @@ class ImportExportActivity : AppCompatActivity() {
                     binding.progressBarImportMaster.visibility = View.GONE
                     binding.buttonStartImportMaster.isEnabled = true
                     binding.buttonSelectFileImportMaster.isEnabled = true
-                    val errorMessage = status.errorMessage
                     binding.textViewImportExportStatus.text = "Status: Error Import"
                     AlertDialog.Builder(this)
                         .setTitle("Import Gagal")
-                        .setMessage(errorMessage)
+                        .setMessage(status.errorMessage)
                         .setPositiveButton("OK", null)
                         .show()
                 }
@@ -199,8 +258,8 @@ class ImportExportActivity : AppCompatActivity() {
             }
         }
 
+        // Memantau jalannya proses Ekspor (Menyimpan file)
         viewModel.exportStatus.observe(this) { status ->
-            // ... (kode observe exportStatus tetap sama, pastikan sudah exhaustive) ...
             val isExporting = status is ImportExportStatus.Loading || status is ImportExportStatus.Progress
             binding.buttonExportMasterData.isEnabled = !isExporting
             binding.buttonExportStockOpnameResult.isEnabled = !isExporting
@@ -225,11 +284,10 @@ class ImportExportActivity : AppCompatActivity() {
                     viewModel.clearExportStatus()
                 }
                 is ImportExportStatus.Error -> {
-                    val errorMessage = status.errorMessage
                     binding.textViewImportExportStatus.text = "Status: Error Export"
                     AlertDialog.Builder(this)
                         .setTitle("Export Gagal")
-                        .setMessage(errorMessage)
+                        .setMessage(status.errorMessage)
                         .setPositiveButton("OK", null)
                         .show()
                     viewModel.clearExportStatus()
@@ -241,7 +299,13 @@ class ImportExportActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Kumpulan aksi ekspor yang tersedia di layar ini.
+     */
     private enum class ExportAction {
-        MASTER_DATA, OPNAME_RESULT
+        /** Ekspor seluruh database master buku. */
+        MASTER_DATA,
+        /** Ekspor rincian hasil pengerjaan stock opname. */
+        OPNAME_RESULT
     }
 }

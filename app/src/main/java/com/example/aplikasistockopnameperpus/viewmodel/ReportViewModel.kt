@@ -1,11 +1,32 @@
+/**
+ * @file ReportViewModel.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief "Manajer Riwayat Laporan": Mengelola daftar sesi stock opname yang tersimpan.
+ *
+ * @description
+ * ViewModel ini adalah pusat kendali untuk layar "Report" (Daftar Laporan).
+ * Tugas utamanya adalah mengambil daftar seluruh hasil sesi stock opname dari database
+ * dan menyediakannya ke layar dalam urutan yang diinginkan pengguna.
+ *
+ * Fitur utama:
+ * 1. Menampilkan daftar laporan secara real-time.
+ * 2. Mengurutkan laporan (berdasarkan tanggal terbaru, terlama, atau nama A-Z).
+ * 3. Menyaring laporan berdasarkan rentang tanggal tertentu atau kata kunci nama sesi.
+ *
+ * ViewModel ini menggunakan teknologi "Flow" yang digabungkan (combine), sehingga jika
+ * pengguna mengubah urutan atau filter, daftar di layar akan langsung diperbarui secara otomatis.
+ */
+
 package com.example.aplikasistockopnameperpus.viewmodel
 
 import android.app.Application
-import android.util.Log // Untuk logging error
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.asLiveData
-// import androidx.lifecycle.viewModelScope // Tidak digunakan secara langsung di sini, tapi baik untuk ada jika ada operasi one-shot
 import com.example.aplikasistockopnameperpus.data.database.AppDatabase
 import com.example.aplikasistockopnameperpus.data.database.StockOpnameReport
 import com.example.aplikasistockopnameperpus.data.repository.BookRepository
@@ -15,88 +36,110 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import java.util.Date // Untuk ReportFilterCriteria
+import java.util.Date
 
-// Definisikan Kriteria Urut di luar kelas atau sebagai inner enum jika lebih sesuai
+/**
+ * Pilihan urutan tampilan untuk daftar laporan.
+ */
 enum class ReportSortOrder {
-    DATE_DESC, // Terbaru dulu (default)
-    DATE_ASC,  // Terlama dulu
-    NAME_ASC,  // Berdasarkan Nama A-Z
-    NAME_DESC  // Berdasarkan Nama Z-A
+    /** Menampilkan laporan dari yang paling baru selesai. */
+    DATE_DESC,
+    /** Menampilkan laporan dari yang paling lama. */
+    DATE_ASC,
+    /** Mengurutkan nama sesi berdasarkan abjad A ke Z. */
+    NAME_ASC,
+    /** Mengurutkan nama sesi berdasarkan abjad Z ke A. */
+    NAME_DESC
 }
 
-// Definisikan Kriteria Filter
+/**
+ * Kriteria untuk membatasi laporan apa saja yang ingin ditampilkan di layar.
+ *
+ * @property startDate Batas awal tanggal laporan.
+ * @property endDate Batas akhir tanggal laporan.
+ * @property nameQuery Kata kunci nama sesi yang dicari.
+ */
 data class ReportFilterCriteria(
     val startDate: Date? = null,
     val endDate: Date? = null,
-    val nameQuery: String? = null // Bisa null jika tidak ada filter nama
+    val nameQuery: String? = null
 )
 
+/**
+ * Kelas pengelola logika untuk layar daftar laporan stock opname.
+ */
 class ReportViewModel(application: Application) : AndroidViewModel(application) {
 
+    /** Akses ke gudang data untuk mengambil data laporan. */
     private val bookRepository: BookRepository
 
-    // StateFlow untuk menyimpan kriteria urut saat ini
+    /** Penyimpan status urutan yang sedang dipilih pengguna (Default: Terbaru). */
     private val _currentSortOrder = MutableStateFlow(ReportSortOrder.DATE_DESC)
-    val currentSortOrder: StateFlow<ReportSortOrder> = _currentSortOrder.asStateFlow() // Expose sebagai StateFlow
+    val currentSortOrder: StateFlow<ReportSortOrder> = _currentSortOrder.asStateFlow()
 
-    // StateFlow untuk menyimpan kriteria filter saat ini
-    private val _currentFilterCriteria = MutableStateFlow<ReportFilterCriteria?>(null) // Awalnya null, tidak ada filter
+    /** Penyimpan kriteria penyaringan (filter) yang sedang aktif. */
+    private val _currentFilterCriteria = MutableStateFlow<ReportFilterCriteria?>(null)
     val currentFilterCriteria: StateFlow<ReportFilterCriteria?> = _currentFilterCriteria.asStateFlow()
 
-    // Menggunakan Flow yang dikonversi ke LiveData untuk observasi di Activity
-    // LiveData ini akan otomatis diperbarui ketika _currentSortOrder atau _currentFilterCriteria berubah
+    /**
+     * Jendela data laporan yang dipantau oleh layar.
+     * Otomatis berubah isinya jika filter atau urutan diubah.
+     */
     val allStockOpnameReports: LiveData<List<StockOpnameReport>>
 
+    /**
+     * Inisialisasi: Menghubungkan database dan mengatur alur pengambilan data otomatis.
+     */
     init {
-        // Mendapatkan instance DAO dari AppDatabase
+        // Menghubungkan ke tabel-tabel database yang diperlukan
         val bookMasterDao = AppDatabase.getDatabase(application).bookMasterDao()
-        val stockOpnameReportDao = AppDatabase.getDatabase(application).stockOpnameReportDao() // DAO yang kita butuhkan
+        val stockOpnameReportDao = AppDatabase.getDatabase(application).stockOpnameReportDao()
         val stockOpnameItemDao = AppDatabase.getDatabase(application).stockOpnameItemDao()
 
-        // Inisialisasi BookRepository dengan semua DAO yang diperlukan
+        // Menyiapkan Repository (Gudang Data)
         bookRepository = BookRepository(bookMasterDao, stockOpnameReportDao, stockOpnameItemDao)
 
-        // Mengambil Flow dari repository, yang akan bereaksi terhadap perubahan filter dan sort order
+        /**
+         * Logika Penggabungan Otomatis:
+         * Menggabungkan urutan (Sort) dan saringan (Filter). Setiap kali salah satu berubah,
+         * sistem akan memanggil database untuk mengambil data yang sesuai secara asinkron.
+         */
         allStockOpnameReports = combine(
             _currentSortOrder,
             _currentFilterCriteria
         ) { sortOrder, filterCriteria ->
-            // Pair ini akan memicu flatMapLatest setiap kali sortOrder atau filterCriteria berubah
             Pair(sortOrder, filterCriteria)
         }.flatMapLatest { (sortOrder, filterCriteria) ->
-            Log.d("ReportViewModel", "Mengambil laporan dengan filter: $filterCriteria dan urutan: $sortOrder")
-            // Panggil fungsi di repository yang menerima sortOrder dan filterCriteria
-            // Anda HARUS mengimplementasikan fungsi ini di BookRepository dan DAO yang sesuai.
+            Log.d("ReportViewModel", "Memuat laporan. Urutan: $sortOrder, Filter: $filterCriteria")
+            // Meminta daftar laporan ke gudang data berdasarkan pilihan pengguna
             bookRepository.getFilteredAndSortedStockOpnameReportsFlow(filterCriteria, sortOrder)
         }.catch { exception ->
-            Log.e("ReportViewModel", "Error saat mengambil laporan yang difilter/diurutkan", exception)
-            emit(emptyList()) // Fallback ke daftar kosong jika terjadi error
-        }.asLiveData() // Konversi hasil Flow ke LiveData
+            Log.e("ReportViewModel", "Gagal memuat daftar laporan", exception)
+            emit(emptyList()) // Jika error, tampilkan daftar kosong agar aplikasi tidak crash
+        }.asLiveData() // Mengubah aliran data menjadi format yang dimengerti layar (LiveData)
     }
 
     /**
-     * Menerapkan urutan baru untuk daftar laporan.
+     * Mengubah urutan tampilan laporan di layar.
+     * @param sortOrder Pilihan urutan baru (misal: Nama A-Z).
      */
     fun applySortOrder(sortOrder: ReportSortOrder) {
         _currentSortOrder.value = sortOrder
     }
 
     /**
-     * Menerapkan kriteria filter baru untuk daftar laporan.
-     * Mengirimkan null akan menghapus filter (atau Anda bisa buat fungsi clearFilter terpisah).
+     * Menerapkan saringan (filter) data laporan.
+     * @param filterCriteria Kriteria baru, kirim 'null' untuk membatalkan filter.
      */
     fun applyFilterCriteria(filterCriteria: ReportFilterCriteria?) {
         _currentFilterCriteria.value = filterCriteria
     }
 
     /**
-     * Menghapus semua filter dan mengembalikan urutan ke default.
+     * Mengembalikan tampilan ke kondisi awal (Tanpa filter dan Urutan Terbaru).
      */
     fun clearFiltersAndSort() {
         _currentFilterCriteria.value = null
-        _currentSortOrder.value = ReportSortOrder.DATE_DESC // Atur ke default Anda
+        _currentSortOrder.value = ReportSortOrder.DATE_DESC
     }
-
 }
-

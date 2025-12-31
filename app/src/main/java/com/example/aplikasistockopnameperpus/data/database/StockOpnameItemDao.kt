@@ -1,23 +1,81 @@
+/**
+ * @file StockOpnameItemDao.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief Berisi definisi antarmuka untuk mengakses data rincian item dalam sebuah laporan.
+ *
+ * @description
+ * Anggap file ini sebagai "Pustakawan Arsip Rincian". DAO (Data Access Object) ini secara
+ * khusus bertugas untuk mengelola tabel `stock_opname_items`. Fungsinya adalah untuk
+ * menyediakan perintah-perintah untuk menambah catatan item baru ke dalam sebuah laporan,
+ * atau mengambil semua catatan item yang ada di dalam sebuah laporan tertentu.
+ *
+ * DAO ini sangat penting untuk menampilkan halaman detail laporan, di mana setiap buku
+ * yang terlibat dalam sesi opname perlu ditampilkan beserta status dan informasinya
+ * pada saat itu.
+ */
 package com.example.aplikasistockopnameperpus.data.database
 
 import androidx.room.*
 import com.example.aplikasistockopnameperpus.data.model.ReportItemData // PASTIKAN IMPORT DTO ANDA
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * Antarmuka yang mendefinisikan semua metode untuk mengakses data dalam tabel `stock_opname_items`.
+ * Room akan secara otomatis mengimplementasikan fungsi-fungsi ini saat kompilasi.
+ */
 @Dao
 interface StockOpnameItemDao {
+    /**
+     * Memasukkan daftar item rincian laporan ke dalam database.
+     * Jika ada item dengan `primary key` yang sama, item tersebut akan diganti.
+     *
+     * @param items Daftar objek [StockOpnameItem] yang akan dimasukkan.
+     */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAllItems(items: List<StockOpnameItem>)
 
+    /**
+     * Memasukkan atau memperbarui satu item rincian laporan.
+     *
+     * @param item Objek [StockOpnameItem] yang akan dimasukkan atau diperbarui.
+     */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdateItem(item: StockOpnameItem)
 
+    /**
+     * Mengambil semua item rincian untuk sebuah laporan tertentu sebagai [Flow].
+     * UI akan otomatis diperbarui jika ada perubahan pada item-item di laporan ini.
+     *
+     * @param reportId ID dari laporan yang rinciannya ingin ditampilkan.
+     * @return Sebuah [Flow] yang berisi daftar [StockOpnameItem].
+     */
     @Query("SELECT * FROM stock_opname_items WHERE reportId = :reportId")
     fun getItemsForReportFlow(reportId: Long): Flow<List<StockOpnameItem>>
 
+    /**
+     * Mengambil semua item rincian untuk sebuah laporan tertentu sebagai [List] (satu kali pengambilan).
+     *
+     * @param reportId ID dari laporan yang rinciannya ingin diambil.
+     * @return Sebuah daftar [StockOpnameItem].
+     */
     @Query("SELECT * FROM stock_opname_items WHERE reportId = :reportId")
     suspend fun getItemsForReportList(reportId: Long): List<StockOpnameItem>
 
+    /**
+     * Mengambil daftar item rincian laporan yang sudah difilter berdasarkan berbagai kriteria.
+     *
+     * @param reportId ID dari laporan yang akan difilter.
+     * @param statusQuery Filter berdasarkan status item (misal: "FOUND").
+     * @param titleQuery Filter berdasarkan judul buku.
+     * @param itemCodeQuery Filter berdasarkan kode item buku.
+     * @param locationQuery Filter berdasarkan lokasi (baik lokasi seharusnya maupun lokasi aktual).
+     * @param epcQuery Filter berdasarkan kode EPC yang dipindai.
+     * @param isNewOrUnexpectedFilter Filter untuk item yang ditandai sebagai baru/tidak terduga.
+     * @return Sebuah [Flow] yang berisi daftar [StockOpnameItem] yang cocok dengan filter.
+     */
     @Query("""
             SELECT * FROM stock_opname_items
             WHERE reportId = :reportId AND
@@ -42,7 +100,22 @@ interface StockOpnameItemDao {
     ): Flow<List<StockOpnameItem>>
 
 
-    // Di dalam interface StockOpnameItemDao
+    /**
+     * Mengambil data gabungan antara item laporan ([StockOpnameItem]) dan detail bukunya ([BookMaster]).
+     * Fungsi ini sangat kuat karena menggabungkan dua tabel dan mengembalikan hasil yang lengkap,
+     * serta mendukung filter yang sangat dinamis.
+     *
+     * @param reportId ID laporan yang menjadi target.
+     * @param statusQuery Filter berdasarkan status opname.
+     * @param titleQuery Filter berdasarkan judul buku.
+     * @param itemCodeQuery Filter berdasarkan kode item.
+     * @param locationQuery Filter berdasarkan lokasi.
+     * @param epcQuery Filter berdasarkan EPC.
+     * @param isNewOrUnexpectedFilter Filter item baru/tak terduga.
+     * @param scanStartDateMillis Filter berdasarkan tanggal mulai pemindaian.
+     * @param scanEndDateMillis Filter berdasarkan tanggal akhir pemindaian.
+     * @return [Flow] yang berisi daftar [ReportItemData], yaitu objek gabungan dari `StockOpnameItem` dan `BookMaster`.
+     */
     @Transaction
     @Query("SELECT " +
             "soi.reportId AS soi_reportId, " +
@@ -107,4 +180,3 @@ interface StockOpnameItemDao {
         scanEndDateMillis: Long?
     ): Flow<List<ReportItemData>>
 }
-

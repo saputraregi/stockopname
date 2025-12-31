@@ -1,3 +1,21 @@
+/**
+ * @file CsvFileParser.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief Mengimplementasikan logika untuk membaca dan mengubah (parse) file CSV menjadi data aplikasi.
+ *
+ * @description
+ * Anggap file ini sebagai "Mesin Pembaca CSV" untuk data buku dari SLiMS atau sistem serupa.
+ * Kelas ini bertanggung jawab untuk mengambil file CSV dari sebuah [InputStream], membacanya baris demi baris,
+ * dan mengubah setiap baris menjadi objek [BookMaster] yang siap untuk disimpan ke dalam database.
+ *
+ * Ia menggunakan pustaka OpenCSV untuk menangani parsing dan secara spesifik dikonfigurasi
+ * untuk menangani delimiter yang umum (seperti semikolon). Kelas ini juga tangguh terhadap
+ * error dengan memvalidasi header, menangani baris yang rusak, dan mengumpulkan pesan peringatan
+ * untuk ditampilkan kepada pengguna.
+ */
 package com.example.aplikasistockopnameperpus.util.parser
 
 import com.example.aplikasistockopnameperpus.data.database.BookMaster
@@ -5,8 +23,8 @@ import com.example.aplikasistockopnameperpus.data.database.PairingStatus
 import com.example.aplikasistockopnameperpus.data.database.toEPC96Hex
 import com.example.aplikasistockopnameperpus.util.Constants
 import android.util.Log
-import com.opencsv.CSVParserBuilder // Import CSVParserBuilder
-import com.opencsv.CSVReaderBuilder // Import CSVReaderBuilder
+import com.opencsv.CSVParserBuilder
+import com.opencsv.CSVReaderBuilder
 import com.opencsv.exceptions.CsvValidationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,20 +32,40 @@ import java.io.InputStream
 import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
 
+/**
+ * Implementasi dari [FileParser] yang secara spesifik menangani file CSV.
+ * Kelas ini menggunakan pustaka OpenCSV untuk proses parsing yang andal.
+ */
 class CsvFileParser : FileParser {
 
     companion object {
         private const val TAG = "CsvFileParser"
-        private const val DEFAULT_DELIMITER = ',' // Koma sebagai default
-        private const val SEMICOLON_DELIMITER = ';' // Semikolon
+        private const val DEFAULT_DELIMITER = ',' // Koma sebagai delimiter standar.
+        private const val SEMICOLON_DELIMITER = ';' // Semikolon, umum digunakan di beberapa regional setting.
     }
 
+    /**
+     * Mencari indeks (posisi) sebuah kolom berdasarkan namanya di dalam baris header.
+     * Pencarian tidak case-sensitive dan menghapus spasi di awal/akhir.
+     *
+     * @param headerTokens Array string yang merepresentasikan kolom-kolom header.
+     * @param columnName Nama kolom yang ingin dicari.
+     * @return Indeks kolom (berbasis 0) jika ditemukan, atau -1 jika tidak.
+     */
     private fun getColumnIndex(headerTokens: Array<String>?, columnName: String): Int {
         if (headerTokens == null) return -1
         return headerTokens.indexOfFirst { it.trim().equals(columnName, ignoreCase = true) }
     }
 
-    // Anda bisa menambahkan parameter delimiter di sini jika ingin lebih fleksibel
+    /**
+     * Mem-parse data dari [InputStream] file CSV dan mengubahnya menjadi daftar [BookMaster].
+     * Proses ini berjalan di IO dispatcher untuk tidak memblokir UI thread.
+     *
+     * @param inputStream Stream dari file CSV yang akan di-parse.
+     * @param onProgress Callback opsional untuk melaporkan kemajuan (jumlah baris yang diproses).
+     * @return [ParseResult] yang berisi daftar buku yang berhasil di-parse dan daftar peringatan,
+     *         atau error jika terjadi kesalahan fatal.
+     */
     override suspend fun parse(inputStream: InputStream, onProgress: ((Int) -> Unit)?): ParseResult {
         return withContext(Dispatchers.IO) {
             val books = mutableListOf<BookMaster>()
@@ -36,31 +74,23 @@ class CsvFileParser : FileParser {
 
             try {
                 InputStreamReader(inputStream, StandardCharsets.UTF_8).use { streamReader ->
-                    // --- PERUBAHAN DI SINI ---
-                    // Tentukan delimiter yang akan digunakan. Untuk contoh ini, kita asumsikan semikolon.
-                    // Jika Anda ingin mendeteksi atau menerima parameter, logikanya akan lebih kompleks.
-                    val currentDelimiter = SEMICOLON_DELIMITER // Atau DEFAULT_DELIMITER jika itu yang utama
+                    // Menggunakan semikolon sebagai delimiter, yang umum untuk CSV dari SLiMS/Excel Indonesia.
+                    val currentDelimiter = SEMICOLON_DELIMITER
 
                     val parser = CSVParserBuilder()
-                        .withSeparator(currentDelimiter) // Tentukan delimiter di sini
-                        // .withQuoteChar('"') // Anda bisa mengatur karakter kutipan jika perlu
+                        .withSeparator(currentDelimiter)
                         .build()
 
                     CSVReaderBuilder(streamReader)
                         .withCSVParser(parser)
                         .build()
                         .use { csvReader ->
-                            // --- AKHIR PERUBAHAN ---
-
                             val headerTokens: Array<String>? = try {
                                 csvReader.readNext()
                             } catch (e: CsvValidationException) {
                                 Log.e(TAG, "Error validasi CSV saat membaca header (baris ~1) dengan delimiter '$currentDelimiter': ${e.message}", e)
                                 return@withContext ParseResult.Error("Format CSV tidak valid pada header: ${e.message}")
                             }
-
-                            // ... sisa kode Anda tetap sama ...
-                            // (pengecekan headerTokens, loop while, dll.)
 
                             if (headerTokens == null) {
                                 warnings.add("File CSV kosong atau tidak ada baris header.")
@@ -70,9 +100,9 @@ class CsvFileParser : FileParser {
                             onProgress?.invoke(processedLineCount)
                             Log.d(TAG, "Header (delimiter '$currentDelimiter'): ${headerTokens.joinToString(", ")}")
 
+                            // Dapatkan indeks untuk kolom-kolom yang wajib ada.
                             val itemCodeIdx = getColumnIndex(headerTokens, Constants.SlimsCsvHeaders.ITEM_CODE)
                             val titleIdx = getColumnIndex(headerTokens, Constants.SlimsCsvHeaders.TITLE)
-                            // ... (columnIndex lainnya)
 
                             if (itemCodeIdx == -1 || titleIdx == -1) {
                                 val missing = mutableListOf<String>()
@@ -86,6 +116,7 @@ class CsvFileParser : FileParser {
                             var currentDataLineNumber = 1
                             var dataTokens: Array<String>?
 
+                            // Loop untuk membaca setiap baris data.
                             while (true) {
                                 dataTokens = try {
                                     csvReader.readNext()
@@ -96,10 +127,10 @@ class CsvFileParser : FileParser {
                                     currentDataLineNumber++
                                     processedLineCount++
                                     onProgress?.invoke(processedLineCount)
-                                    continue
+                                    continue // Lanjut ke baris berikutnya
                                 }
 
-                                if (dataTokens == null) break
+                                if (dataTokens == null) break // Akhir dari file
 
                                 processedLineCount++
                                 onProgress?.invoke(processedLineCount)
@@ -117,8 +148,10 @@ class CsvFileParser : FileParser {
                                         warnings.add("Baris ${currentDataLineNumber} (Item Code: $itemCode): '${Constants.SlimsCsvHeaders.TITLE}' kosong atau hanya spasi, tetap diimpor dengan judul kosong.")
                                     }
 
+                                    // Konversi item code menjadi format EPC96 Hex
                                     val rfidHex = itemCode.toEPC96Hex()
 
+                                    // Buat objek BookMaster dari data baris.
                                     books.add(
                                         BookMaster(
                                             itemCode = itemCode,
@@ -139,11 +172,11 @@ class CsvFileParser : FileParser {
                                             invoiceDate = dataTokens.getOrNull(getColumnIndex(headerTokens, Constants.SlimsCsvHeaders.INVOICE_DATE))?.trim()?.takeIf { it.isNotEmpty() },
                                             inputDate = dataTokens.getOrNull(getColumnIndex(headerTokens, Constants.SlimsCsvHeaders.INPUT_DATE))?.trim()?.takeIf { it.isNotEmpty() },
                                             lastUpdate = dataTokens.getOrNull(getColumnIndex(headerTokens, Constants.SlimsCsvHeaders.LAST_UPDATE))?.trim()?.takeIf { it.isNotEmpty() },
-                                            pairingStatus = PairingStatus.NOT_PAIRED
+                                            pairingStatus = PairingStatus.NOT_PAIRED // Status awal default
                                         )
                                     )
                                 } catch (e: IndexOutOfBoundsException) {
-                                    warnings.add("Baris ${currentDataLineNumber}: Dilewati karena format kolom tidak sesuai (kurang kolom). Isi baris: ${dataTokens.joinToString(currentDelimiter.toString())}") // Gunakan delimiter yang benar untuk join
+                                    warnings.add("Baris ${currentDataLineNumber}: Dilewati karena format kolom tidak sesuai (kurang kolom). Isi baris: ${dataTokens.joinToString(currentDelimiter.toString())}")
                                     Log.w(TAG, "Baris ${currentDataLineNumber}: IndexOutOfBounds - ${dataTokens.joinToString(currentDelimiter.toString())}", e)
                                 } catch (e: Exception) {
                                     warnings.add("Baris ${currentDataLineNumber}: Error saat parsing baris '${dataTokens.joinToString(currentDelimiter.toString())}'. Pesan: ${e.message}")

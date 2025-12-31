@@ -1,3 +1,28 @@
+/**
+ * @file SetupActivity.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief "Layar Konfigurasi Alat": Antarmuka untuk mengatur parameter teknis pemindai RFID.
+ *
+ * @description
+ * Activity ini bertindak sebagai panel kontrol teknis untuk perangkat hardware RFID.
+ * Di sini, pengguna (biasanya teknisi atau admin) dapat menyesuaikan kinerja alat agar optimal
+ * sesuai dengan lingkungan perpustakaan.
+ *
+ * Parameter yang dapat diatur meliputi:
+ * 1. Output Power: Mengatur kekuatan sinyal (jangkauan baca).
+ * 2. Region: Menyesuaikan wilayah frekuensi sesuai regulasi negara.
+ * 3. Protocol & RFLink: Mengatur teknis bahasa komunikasi radio.
+ * 4. Memory Bank: Menentukan area memori tag yang akan diprioritaskan.
+ * 5. Session & Q Value: Optimasi untuk pembacaan ribuan tag sekaligus.
+ * 6. Fitur Khusus: Mengaktifkan Fast Inventory, Tag Focus, dan FastID.
+ * 7. Pemulihan: Fasilitas Factory Reset untuk mengembalikan pengaturan awal pabrik.
+ *
+ * Seluruh logika komunikasi ke modul hardware dikelola oleh [SetupViewModel].
+ */
+
 package com.example.aplikasistockopnameperpus
 
 import android.os.Bundle
@@ -12,16 +37,24 @@ import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-// import androidx.lifecycle.map // Tidak digunakan
-// import androidx.lifecycle.observe // Tidak digunakan
 import com.example.aplikasistockopnameperpus.databinding.ActivitySetupBinding
 import com.example.aplikasistockopnameperpus.viewmodel.SetupViewModel
 
+/**
+ * Kelas UI yang mengelola formulir pengaturan perangkat keras RFID.
+ */
 class SetupActivity : AppCompatActivity() {
 
+    /** Objek untuk mengakses elemen tampilan (View Binding). */
     private lateinit var binding: ActivitySetupBinding
+
+    /** Objek pengelola logika konfigurasi (ViewModel). */
     private val viewModel: SetupViewModel by viewModels()
 
+    /**
+     * Dipanggil saat layar pertama kali dibuat.
+     * Menyiapkan antarmuka dan memicu pengambilan data pengaturan dari hardware.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivitySetupBinding.inflate(layoutInflater)
@@ -40,11 +73,17 @@ class SetupActivity : AppCompatActivity() {
         viewModel.loadAllInitialSettings()
     }
 
+    /**
+     * Menangani aksi tombol kembali pada toolbar.
+     */
     override fun onSupportNavigateUp(): Boolean {
         onBackPressedDispatcher.onBackPressed()
         return true
     }
 
+    /**
+     * Menyiapkan seluruh pendengar (listener) untuk elemen-elemen input di layar.
+     */
     private fun setupUIListeners() {
         // --- 1. Output Power ---
         binding.buttonGetPower.setOnClickListener { viewModel.getPower() }
@@ -205,6 +244,10 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menghubungkan elemen UI dengan data dari ViewModel.
+     * Memastikan tampilan layar sinkron dengan kondisi hardware sebenarnya.
+     */
     private fun observeViewModel() {
         viewModel.isLoading.observe(this) { isLoading ->
             binding.progressBarSetup?.visibility = if (isLoading) View.VISIBLE else View.GONE
@@ -364,6 +407,9 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Memasang data pilihan ke dalam komponen Spinner/AutoCompleteTextView.
+     */
     private fun <T> setSpinnerAdapter(autoCompleteTextView: View?, options: List<T>?) {
         (autoCompleteTextView as? AutoCompleteTextView)?.let { actv ->
             if (options != null) {
@@ -375,6 +421,9 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menampilkan pesan pemberitahuan singkat di layar.
+     */
     private fun showToast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }

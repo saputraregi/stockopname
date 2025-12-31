@@ -1,3 +1,21 @@
+/**
+ * @file StorageHelper.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief Menyediakan fungsi-fungsi utilitas untuk mengelola penyimpanan dan file.
+ *
+ * @description
+ * Anggap file ini sebagai "Manajer Berkas" atau "Juru Kunci Penyimpanan" untuk aplikasi.
+ * Objek [StorageHelper] ini membungkus logika kompleks yang berkaitan dengan interaksi
+ * file di Android, seperti mendapatkan nama file dari Uri, menyalin file ke cache,
+ * dan membuat file baru di penyimpanan publik menggunakan API yang sesuai dengan versi Android.
+ *
+ * Tujuannya adalah untuk menyediakan antarmuka yang bersih dan terpusat untuk semua
+ * operasi file, sehingga komponen lain tidak perlu berurusan langsung dengan
+ * kerumitan ContentResolver atau MediaStore.
+ */
 package com.example.aplikasistockopnameperpus.util
 
 import android.content.ContentResolver
@@ -19,11 +37,19 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
+/**
+ * Objek singleton yang berisi fungsi-fungsi helper untuk berinteraksi dengan
+ * sistem penyimpanan file Android.
+ */
 object StorageHelper {
 
     /**
-     * Mendapatkan nama file dari URI.
-     * Menggunakan Dispatchers.IO karena query ke ContentResolver bisa menjadi operasi I/O.
+     * Mendapatkan nama file yang dapat ditampilkan dari sebuah Uri.
+     * Fungsi ini menangani skema URI yang berbeda (content:// dan file://).
+     *
+     * @param context Context aplikasi.
+     * @param uri Uri dari file yang dipilih.
+     * @return Nama file sebagai String, atau null jika tidak dapat ditemukan.
      */
     suspend fun getFileName(context: Context, uri: Uri): String? = withContext(Dispatchers.IO) {
         when (uri.scheme) {
@@ -36,27 +62,33 @@ object StorageHelper {
                         }
                     }
                 }
-                null // Jika cursor null atau tidak bisa mendapatkan nama
+                null // Jika cursor null atau kolom tidak ditemukan
             }
-            ContentResolver.SCHEME_FILE -> uri.lastPathSegment
-            else -> null
+            ContentResolver.SCHEME_FILE -> uri.lastPathSegment // Untuk URI file:// biasa
+            else -> null // Skema lain tidak didukung
         }
     }
 
     /**
-     * Menyalin file dari Uri ke cache direktori internal aplikasi.
-     * Berguna untuk bekerja dengan file yang dipilih melalui Storage Access Framework.
-     * Fungsi ini adalah suspending function dan menjalankan operasi I/O di Dispatchers.IO.
-     * @return File yang disalin di cache, atau null jika terjadi error.
+     * Menyalin konten dari sebuah Uri ke file baru di dalam direktori cache internal aplikasi.
+     * Ini berguna untuk mendapatkan akses file yang stabil dari Uri yang diberikan oleh Storage Access Framework.
+     *
+     * @param context Context aplikasi.
+     * @param uri Uri sumber file.
+     * @param desiredName Nama file yang diinginkan untuk file di cache. Jika null, akan menggunakan nama asli dari URI.
+     * @return Objek [File] yang merujuk ke file di cache, atau null jika terjadi error.
      */
     suspend fun copyFileToInternalCache(context: Context, uri: Uri, desiredName: String? = null): File? = withContext(Dispatchers.IO) {
         try {
             context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                // Tentukan nama file, gunakan nama dari URI atau nama sementara jika tidak ada.
                 val actualFileName = desiredName
-                    ?: getFileName(context, uri) // getFileName sekarang suspend fun
-                    ?: "temp_${UUID.randomUUID()}" // Nama sementara yang lebih unik
+                    ?: getFileName(context, uri)
+                    ?: "temp_${UUID.randomUUID()}"
 
-                val outputFile = File(context.cacheDir, actualFileName.takeLast(128).replace("[^a-zA-Z0-9._-]".toRegex(), "_")) // Sanitasi nama file
+                // Sanitasi nama file untuk menghindari karakter ilegal.
+                val sanitizedFileName = actualFileName.takeLast(128).replace("[^a-zA-Z0-9._-]".toRegex(), "_")
+                val outputFile = File(context.cacheDir, sanitizedFileName)
 
                 FileOutputStream(outputFile).use { outputStream ->
                     inputStream.copyTo(outputStream)
@@ -66,29 +98,28 @@ object StorageHelper {
             Log.w("StorageHelper", "Gagal membuka InputStream dari URI: $uri")
             null
         } catch (e: IOException) {
-            Log.e("StorageHelper", "Error copying file to cache: ${e.message}", e)
+            Log.e("StorageHelper", "Error saat menyalin file ke cache: ${e.message}", e)
             null
         } catch (e: SecurityException) {
-            Log.e("StorageHelper", "Security exception copying file to cache: ${e.message}", e)
+            Log.e("StorageHelper", "Security exception saat menyalin file ke cache: ${e.message}", e)
             null
         }
     }
 
     /**
-     * Membuat file di direktori eksternal publik (misalnya Documents atau Download) menggunakan MediaStore untuk Android 10+.
-     * Untuk versi lebih lama, akan mencoba menggunakan getExternalFilesDir (spesifik aplikasi).
-     * Fungsi ini adalah suspending function dan menjalankan operasi I/O di Dispatchers.IO.
+     * Membuat placeholder file di direktori publik (seperti Downloads atau Documents).
+     * Menggunakan [MediaStore] untuk Android 10+ dan metode legacy untuk versi sebelumnya.
      *
      * @param context Context aplikasi.
-     * @param directoryType Konstanta dari Environment seperti Environment.DIRECTORY_DOCUMENTS, Environment.DIRECTORY_DOWNLOADS.
-     * @param fileNamePrefix Awalan nama file.
-     * @param extension Ekstensi file (misalnya, "csv", "xlsx").
-     * @param mimeType MIME type file (misalnya, "text/csv", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet").
-     * @return Uri ke file yang dibuat, atau null jika gagal.
+     * @param directoryType Direktori publik target (misal: [Environment.DIRECTORY_DOWNLOADS]).
+     * @param fileNamePrefix Awalan untuk nama file.
+     * @param extension Ekstensi file (tanpa titik).
+     * @param mimeType Tipe MIME dari file yang akan dibuat.
+     * @return [Uri] ke file yang berhasil dibuat dan siap untuk ditulis, atau null jika gagal.
      */
     suspend fun createPublicExportFile(
         context: Context,
-        directoryType: String, // Misal: Environment.DIRECTORY_DOWNLOADS
+        directoryType: String,
         fileNamePrefix: String,
         extension: String,
         mimeType: String
@@ -97,54 +128,46 @@ object StorageHelper {
         val fileName = "${fileNamePrefix}_$timestamp.$extension"
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Cara modern dan direkomendasikan untuk Android 10+
             val resolver = context.contentResolver
             val contentValues = android.content.ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                // Menentukan lokasi relatif di dalam direktori publik yang dipilih
-                // Misalnya untuk Environment.DIRECTORY_DOWNLOADS, path bisa "MySubFolder/"
                 put(MediaStore.MediaColumns.RELATIVE_PATH, directoryType + File.separator)
             }
 
-            // Tentukan koleksi berdasarkan direktori (ini adalah contoh sederhana, mungkin perlu disesuaikan)
             val collection = when (directoryType) {
                 Environment.DIRECTORY_DOWNLOADS -> MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                Environment.DIRECTORY_DOCUMENTS -> MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) // Lebih umum untuk dokumen
-                // Tambahkan case lain jika perlu (Pictures, Music, dll.)
+                Environment.DIRECTORY_DOCUMENTS -> MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                 else -> MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) // Fallback
             }
 
             try {
                 return@withContext resolver.insert(collection, contentValues)
-                // Untuk menulis ke Uri ini:
-                // resolver.openOutputStream(uri)?.use { outputStream -> /* tulis data */ }
             } catch (e: Exception) {
-                Log.e("StorageHelper", "Error creating public export file with MediaStore: ${e.message}", e)
+                Log.e("StorageHelper", "Error membuat file publik dengan MediaStore: ${e.message}", e)
                 return@withContext null
             }
         } else {
-            // Fallback untuk Android < Q (membutuhkan izin WRITE_EXTERNAL_STORAGE di Manifest dan runtime)
-            @Suppress("DEPRECATION") // getExternalStoragePublicDirectory is deprecated
+            // Cara lama untuk Android < 10 (memerlukan izin WRITE_EXTERNAL_STORAGE)
+            @Suppress("DEPRECATION")
             val publicDir = Environment.getExternalStoragePublicDirectory(directoryType)
-            val storageDir = File(publicDir, "YourAppName") // Opsional: subdirektori untuk aplikasi Anda
+            val storageDir = File(publicDir, "AplikasiStockOpname") // Subdirektori spesifik aplikasi
 
             if (!storageDir.exists() && !storageDir.mkdirs()) {
-                Log.e("StorageHelper", "Failed to create directory for <Q: ${storageDir.absolutePath}")
+                Log.e("StorageHelper", "Gagal membuat direktori untuk <Q: ${storageDir.absolutePath}")
                 return@withContext null
             }
             val file = File(storageDir, fileName)
             try {
-                // Untuk versi < Q, fungsi ini hanya membuat objek File.
-                // Penulisan sebenarnya akan dilakukan oleh pemanggil.
-                // Mengembalikan Uri dari file.
-                if (file.createNewFile() || file.exists()) { // Pastikan file dibuat atau sudah ada
+                if (file.createNewFile() || file.exists()) {
                     return@withContext Uri.fromFile(file)
                 } else {
-                    Log.e("StorageHelper", "Failed to create file for <Q: ${file.absolutePath}")
+                    Log.e("StorageHelper", "Gagal membuat file untuk <Q: ${file.absolutePath}")
                     return@withContext null
                 }
             } catch (e: IOException) {
-                Log.e("StorageHelper", "Error creating file for <Q: ${e.message}", e)
+                Log.e("StorageHelper", "Error membuat file untuk <Q: ${e.message}", e)
                 return@withContext null
             }
         }
@@ -152,19 +175,22 @@ object StorageHelper {
 
 
     /**
-     * Mendapatkan InputStream dari Uri.
-     * Fungsi ini adalah suspending function dan menjalankan operasi I/O di Dispatchers.IO.
+     * Membuka [InputStream] dari sebuah [Uri].
+     * Wrapper sederhana di sekitar `contentResolver.openInputStream` dengan penanganan error.
+     *
+     * @param context Context aplikasi.
+     * @param uri Uri sumber.
+     * @return Sebuah [InputStream] yang siap dibaca, atau null jika gagal.
      */
     suspend fun getInputStreamFromUri(context: Context, uri: Uri): InputStream? = withContext(Dispatchers.IO) {
         try {
             context.contentResolver.openInputStream(uri)
         } catch (e: IOException) {
-            Log.e("StorageHelper", "Error opening input stream from URI: ${e.message}", e)
+            Log.e("StorageHelper", "Error membuka input stream dari URI: ${e.message}", e)
             null
         } catch (e: SecurityException) {
-            Log.e("StorageHelper", "Security exception opening input stream from URI: ${e.message}", e)
+            Log.e("StorageHelper", "Security exception membuka input stream dari URI: ${e.message}", e)
             null
         }
     }
 }
-

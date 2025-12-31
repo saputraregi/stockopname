@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html class="no-js">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" charset="UTF-8">
+    <title>BookRepository</title>
+    <link href="../../../images/logo-icon.svg" rel="icon" type="image/svg">
+    <script>var pathToRoot = "../../../";</script>
+    <script>document.documentElement.classList.replace("no-js","js");</script>
+    <script>const storage = localStorage.getItem("dokka-dark-mode")
+    if (storage == null) {
+        const osDarkSchemePreferred = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (osDarkSchemePreferred === true) {
+            document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+    } else {
+        const savedDarkMode = JSON.parse(storage)
+        if(savedDarkMode === true) {
+            document.getElementsByTagName("html")[0].classList.add("theme-dark")
+        }
+    }
+    </script>
+<script type="text/javascript" src="https://unpkg.com/kotlin-playground@1/dist/playground.min.js" async="async"></script>
+<script type="text/javascript" src="../../../scripts/sourceset_dependencies.js" async="async"></script>
+<link href="../../../styles/style.css" rel="Stylesheet">
+<link href="../../../styles/main.css" rel="Stylesheet">
+<link href="../../../styles/prism.css" rel="Stylesheet">
+<link href="../../../styles/logo-styles.css" rel="Stylesheet">
+<link href="../../../styles/font-jb-sans-auto.css" rel="Stylesheet">
+<link href="../../../ui-kit/ui-kit.min.css" rel="Stylesheet">
+<script type="text/javascript" src="../../../scripts/clipboard.js" async="async"></script>
+<script type="text/javascript" src="../../../scripts/navigation-loader.js" async="async"></script>
+<script type="text/javascript" src="../../../scripts/platform-content-handler.js" async="async"></script>
+<script type="text/javascript" src="../../../scripts/main.js" defer="defer"></script>
+<script type="text/javascript" src="../../../scripts/prism.js" async="async"></script>
+<script type="text/javascript" src="../../../ui-kit/ui-kit.min.js" defer="defer"></script>
+<script type="text/javascript" src="../../../scripts/symbol-parameters-wrapper_deferred.js" defer="defer"></script>
+</head>
+<body>
+    <div class="root">
+    <nav class="navigation theme-dark" id="navigation-wrapper">
+            <a class="library-name--link" href="../../../index.html">
+                    app
+            </a>
+        <button class="navigation-controls--btn navigation-controls--btn_toc ui-kit_mobile-only" id="toc-toggle"
+                type="button">Toggle table of contents
+        </button>
+        <div class="navigation-controls--break ui-kit_mobile-only"></div>
+        <div class="library-version" id="library-version">
+        </div>
+        <div class="navigation-controls">
+        <div class="filter-section filter-section_loading" id="filter-section">
+                <button class="platform-tag platform-selector jvm-like" data-active=""
+                        data-filter=":app:dokkaHtml/release">androidJvm</button>
+            <div class="dropdown filter-section--dropdown" data-role="dropdown" id="filter-section-dropdown">
+                <button class="button button_dropdown filter-section--dropdown-toggle" role="combobox"
+                        data-role="dropdown-toggle"
+                        aria-controls="platform-tags-listbox"
+                        aria-haspopup="listbox"
+                        aria-expanded="false"
+                        aria-label="Toggle source sets"
+                ></button>
+                <ul role="listbox" id="platform-tags-listbox" class="dropdown--list" data-role="dropdown-listbox">
+                    <div class="dropdown--header"><span>Platform filter</span>
+                        <button class="button" data-role="dropdown-toggle" aria-label="Close platform filter">
+                            <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                        </button>
+                    </div>
+                        <li role="option" class="dropdown--option platform-selector-option jvm-like" tabindex="0">
+                            <label class="checkbox">
+                                <input type="checkbox" class="checkbox--input" id=":app:dokkaHtml/release"
+                                       data-filter=":app:dokkaHtml/release"/>
+                                <span class="checkbox--icon"></span>
+                                androidJvm
+                            </label>
+                        </li>
+                </ul>
+                <div class="dropdown--overlay"></div>
+            </div>
+        </div>
+            <button class="navigation-controls--btn navigation-controls--btn_theme" id="theme-toggle-button"
+                    type="button">Switch theme
+            </button>
+            <div class="navigation-controls--btn navigation-controls--btn_search" id="searchBar" role="button">Search in
+                API
+            </div>
+        </div>
+    </nav>
+        <div id="container">
+            <div class="sidebar" id="leftColumn">
+                <div class="dropdown theme-dark_mobile" data-role="dropdown" id="toc-dropdown">
+                    <ul role="listbox" id="toc-listbox" class="dropdown--list dropdown--list_toc-list"
+                        data-role="dropdown-listbox">
+                        <div class="dropdown--header">
+                            <span>
+                                    app
+                            </span>
+                            <button class="button" data-role="dropdown-toggle" aria-label="Close table of contents">
+                                <i class="ui-kit-icon ui-kit-icon_cross"></i>
+                            </button>
+                        </div>
+                        <div class="sidebar--inner" id="sideMenu"></div>
+                    </ul>
+                    <div class="dropdown--overlay"></div>
+                </div>
+            </div>
+            <div id="main">
+<div class="main-content" data-page-type="classlike" id="content" pageIds="app::com.example.aplikasistockopnameperpus.data.repository/BookRepository///PointingToDeclaration//492899073">
+  <div class="breadcrumbs"><a href="../../../index.html">app</a><span class="delimiter">/</span><a href="../index.html">com.example.aplikasistockopnameperpus.data.repository</a><span class="delimiter">/</span><span class="current">BookRepository</span></div>
+  <div class="cover ">
+    <h1 class="cover"><span>Book</span><wbr></wbr><span><span>Repository</span></span></h1>
+    <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">class </span><a href="index.html">BookRepository</a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">bookMasterDao<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master-dao/index.html">BookMasterDao</a><span class="token punctuation">, </span></span><span class="parameter ">stockOpnameReportDao<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-report-dao/index.html">StockOpnameReportDao</a><span class="token punctuation">, </span></span><span class="parameter ">stockOpnameItemDao<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-item-dao/index.html">StockOpnameItemDao</a></span></span><span class="token punctuation">)</span></div><p class="paragraph">Kelas yang mengelola semua sumber data untuk aplikasi. Ia menyediakan metode-metode bersih untuk ViewModel untuk berinteraksi dengan data, baik itu mengambil, menyimpan, atau memperbarui.</p><h4 class="">Parameters</h4><div class="table"><div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span>book</span><wbr></wbr><span>Master</span><wbr></wbr><span><span>Dao</span></span></u></div></span></div><div><div class="title"><p class="paragraph">DAO untuk mengakses data master buku.</p></div></div></div></div><div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span>stock</span><wbr></wbr><span>Opname</span><wbr></wbr><span>Report</span><wbr></wbr><span><span>Dao</span></span></u></div></span></div><div><div class="title"><p class="paragraph">DAO untuk mengakses data ringkasan laporan.</p></div></div></div></div><div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release"><div class="main-subrow keyValue "><div class=""><span class="inline-flex"><div><u><span>stock</span><wbr></wbr><span>Opname</span><wbr></wbr><span>Item</span><wbr></wbr><span><span>Dao</span></span></u></div></span></div><div><div class="title"><p class="paragraph">DAO untuk mengakses data rincian item dalam laporan.</p></div></div></div></div></div></div></div>
+  </div>
+  <div class="tabbedcontent">
+    <div class="tabs-section" tabs-section="tabs-section"><button class="section-tab" data-active="" data-togglable="CONSTRUCTOR,TYPE,PROPERTY,FUNCTION">Members</button></div>
+    <div class="tabs-section-body">
+      <div data-togglable="CONSTRUCTOR">
+        <h2 class="">Constructors</h2>
+        <div class="table"><a data-name="-1038492870%2FConstructors%2F492899073" anchor-label="BookRepository" id="-1038492870%2FConstructors%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-togglable="CONSTRUCTOR" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="-book-repository.html"><span>Book</span><wbr></wbr><span><span>Repository</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1038492870%2FConstructors%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">constructor</span><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">bookMasterDao<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master-dao/index.html">BookMasterDao</a><span class="token punctuation">, </span></span><span class="parameter ">stockOpnameReportDao<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-report-dao/index.html">StockOpnameReportDao</a><span class="token punctuation">, </span></span><span class="parameter ">stockOpnameItemDao<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-item-dao/index.html">StockOpnameItemDao</a></span></span><span class="token punctuation">)</span></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-togglable="FUNCTION">
+        <h2 class="">Functions</h2>
+        <div class="table"><a data-name="-2020780864%2FFunctions%2F492899073" anchor-label="clearAllBookMasters" id="-2020780864%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="clear-all-book-masters.html"><span>clear</span><wbr></wbr><span>All</span><wbr></wbr><span>Book</span><wbr></wbr><span><span>Masters</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-2020780864%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="clear-all-book-masters.html"><span class="token function">clearAllBookMasters</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Menghapus semua buku dari data master. Operasi ini tidak dapat diurungkan.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-957255182%2FFunctions%2F492899073" anchor-label="deleteBookMaster" id="-957255182%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="delete-book-master.html"><span>delete</span><wbr></wbr><span>Book</span><wbr></wbr><span><span>Master</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-957255182%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="delete-book-master.html"><span class="token function">deleteBookMaster</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">bookMaster<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div><div class="brief "><p class="paragraph">Menghapus satu record buku.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1944803951%2FFunctions%2F492899073" anchor-label="findBookByEpc" id="1944803951%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="find-book-by-epc.html"><span>find</span><wbr></wbr><span>Book</span><wbr></wbr><span>By</span><wbr></wbr><span><span>Epc</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1944803951%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="find-book-by-epc.html"><span class="token function">findBookByEpc</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">epc<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Mencari buku berdasarkan EPC-nya (alternatif dari getBookByRfidTag).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="108756570%2FFunctions%2F492899073" anchor-label="findNewOrUnexpectedItemByIdentifier" id="108756570%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="find-new-or-unexpected-item-by-identifier.html"><span>find</span><wbr></wbr><span>New</span><wbr></wbr><span>Or</span><wbr></wbr><span>Unexpected</span><wbr></wbr><span>Item</span><wbr></wbr><span>By</span><wbr></wbr><span><span>Identifier</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="108756570%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="find-new-or-unexpected-item-by-identifier.html"><span class="token function">findNewOrUnexpectedItemByIdentifier</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">identifier<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">method<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.model/-scan-method/index.html">ScanMethod</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Mencari item yang ditandai sebagai &quot;baru/tidak terduga&quot; berdasarkan EPC atau Barcode.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="405063369%2FFunctions%2F492899073" anchor-label="getAllBookMastersFlow" id="405063369%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-all-book-masters-flow.html"><span>get</span><wbr></wbr><span>All</span><wbr></wbr><span>Book</span><wbr></wbr><span>Masters</span><wbr></wbr><span><span>Flow</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="405063369%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="get-all-book-masters-flow.html"><span class="token function">getAllBookMastersFlow</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/Flow///PointingToDeclaration/">Flow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Mengambil semua data master buku sebagai Flow, yang akan update otomatis di UI.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="491345241%2FFunctions%2F492899073" anchor-label="getAllBookMastersList" id="491345241%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-all-book-masters-list.html"><span>get</span><wbr></wbr><span>All</span><wbr></wbr><span>Book</span><wbr></wbr><span>Masters</span><wbr></wbr><span><span>List</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="491345241%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="get-all-book-masters-list.html"><span class="token function">getAllBookMastersList</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Mengambil semua data master buku sebagai List (pengambilan satu kali).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-369366640%2FFunctions%2F492899073" anchor-label="getAllStockOpnameReportsFlow" id="-369366640%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-all-stock-opname-reports-flow.html"><span>get</span><wbr></wbr><span>All</span><wbr></wbr><span>Stock</span><wbr></wbr><span>Opname</span><wbr></wbr><span>Reports</span><wbr></wbr><span><span>Flow</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-369366640%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="get-all-stock-opname-reports-flow.html"><span class="token function">getAllStockOpnameReportsFlow</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/Flow///PointingToDeclaration/">Flow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-report/index.html">StockOpnameReport</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Mengambil semua ringkasan laporan sebagai Flow.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1492165530%2FFunctions%2F492899073" anchor-label="getBookByItemCode" id="-1492165530%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-book-by-item-code.html"><span>get</span><wbr></wbr><span>Book</span><wbr></wbr><span>By</span><wbr></wbr><span>Item</span><wbr></wbr><span><span>Code</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1492165530%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="get-book-by-item-code.html"><span class="token function">getBookByItemCode</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">itemCode<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Mencari buku berdasarkan kode item (dari SLiMS).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1842066099%2FFunctions%2F492899073" anchor-label="getBookByRfidTag" id="1842066099%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-book-by-rfid-tag.html"><span>get</span><wbr></wbr><span>Book</span><wbr></wbr><span>By</span><wbr></wbr><span>Rfid</span><wbr></wbr><span><span>Tag</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1842066099%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="get-book-by-rfid-tag.html"><span class="token function">getBookByRfidTag</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">rfidTag<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Mencari buku berdasarkan tag RFID (EPC).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1784816764%2FFunctions%2F492899073" anchor-label="getBooksByFilterCriteria" id="-1784816764%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-books-by-filter-criteria.html"><span>get</span><wbr></wbr><span>Books</span><wbr></wbr><span>By</span><wbr></wbr><span>Filter</span><wbr></wbr><span><span>Criteria</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1784816764%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="get-books-by-filter-criteria.html"><span class="token function">getBooksByFilterCriteria</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">criteria<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.model/-filter-criteria/index.html">FilterCriteria</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/Flow///PointingToDeclaration/">Flow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Mengambil daftar buku yang sudah difilter berdasarkan kriteria yang diberikan oleh UI.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1383158210%2FFunctions%2F492899073" anchor-label="getBooksByIdsList" id="-1383158210%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-books-by-ids-list.html"><span>get</span><wbr></wbr><span>Books</span><wbr></wbr><span>By</span><wbr></wbr><span>Ids</span><wbr></wbr><span><span>List</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1383158210%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="get-books-by-ids-list.html"><span class="token function">getBooksByIdsList</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">ids<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Mengambil daftar buku berdasarkan daftar ID yang diberikan.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-790750652%2FFunctions%2F492899073" anchor-label="getBooksByPairingStatusFlow" id="-790750652%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-books-by-pairing-status-flow.html"><span>get</span><wbr></wbr><span>Books</span><wbr></wbr><span>By</span><wbr></wbr><span>Pairing</span><wbr></wbr><span>Status</span><wbr></wbr><span><span>Flow</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-790750652%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="get-books-by-pairing-status-flow.html"><span class="token function">getBooksByPairingStatusFlow</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">status<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-pairing-status/index.html">PairingStatus</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/Flow///PointingToDeclaration/">Flow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Mengambil semua buku dengan status pairing tertentu (sebagai Flow).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1468539468%2FFunctions%2F492899073" anchor-label="getBooksByPairingStatusList" id="-1468539468%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-books-by-pairing-status-list.html"><span>get</span><wbr></wbr><span>Books</span><wbr></wbr><span>By</span><wbr></wbr><span>Pairing</span><wbr></wbr><span>Status</span><wbr></wbr><span><span>List</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1468539468%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="get-books-by-pairing-status-list.html"><span class="token function">getBooksByPairingStatusList</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">status<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-pairing-status/index.html">PairingStatus</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Mengambil semua buku dengan status pairing tertentu (sebagai List).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1659602781%2FFunctions%2F492899073" anchor-label="getFilteredAndSortedStockOpnameReportsFlow" id="1659602781%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-filtered-and-sorted-stock-opname-reports-flow.html"><span>get</span><wbr></wbr><span>Filtered</span><wbr></wbr><span>And</span><wbr></wbr><span>Sorted</span><wbr></wbr><span>Stock</span><wbr></wbr><span>Opname</span><wbr></wbr><span>Reports</span><wbr></wbr><span><span>Flow</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1659602781%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="get-filtered-and-sorted-stock-opname-reports-flow.html"><span class="token function">getFilteredAndSortedStockOpnameReportsFlow</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">filter<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.viewmodel/-report-filter-criteria/index.html">ReportFilterCriteria</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter ">sort<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.viewmodel/-report-sort-order/index.html">ReportSortOrder</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/Flow///PointingToDeclaration/">Flow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-report/index.html">StockOpnameReport</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Mengambil daftar laporan yang sudah difilter dan diurutkan.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-861789299%2FFunctions%2F492899073" anchor-label="getFilteredReportDataWithDetailsFlow" id="-861789299%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-filtered-report-data-with-details-flow.html"><span>get</span><wbr></wbr><span>Filtered</span><wbr></wbr><span>Report</span><wbr></wbr><span>Data</span><wbr></wbr><span>With</span><wbr></wbr><span>Details</span><wbr></wbr><span><span>Flow</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-861789299%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="get-filtered-report-data-with-details-flow.html"><span class="token function">getFilteredReportDataWithDetailsFlow</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">reportId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token punctuation">, </span></span><span class="parameter ">criteria<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.model/-filter-criteria/index.html">FilterCriteria</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/Flow///PointingToDeclaration/">Flow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.model/-report-item-data/index.html">ReportItemData</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Mengambil data rincian laporan yang sudah digabung dengan detail buku, berdasarkan kriteria filter yang dinamis.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="513471007%2FFunctions%2F492899073" anchor-label="getFilteredReportItemsFlow" id="513471007%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-filtered-report-items-flow.html"><span>get</span><wbr></wbr><span>Filtered</span><wbr></wbr><span>Report</span><wbr></wbr><span>Items</span><wbr></wbr><span><span>Flow</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="513471007%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="get-filtered-report-items-flow.html"><span class="token function">getFilteredReportItemsFlow</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">reportId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token punctuation">, </span></span><span class="parameter ">criteria<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.model/-filter-criteria/index.html">FilterCriteria</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/Flow///PointingToDeclaration/">Flow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-item/index.html">StockOpnameItem</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Mengambil daftar item rincian laporan yang sudah difilter.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="571267974%2FFunctions%2F492899073" anchor-label="getItemsForReportFlow" id="571267974%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-items-for-report-flow.html"><span>get</span><wbr></wbr><span>Items</span><wbr></wbr><span>For</span><wbr></wbr><span>Report</span><wbr></wbr><span><span>Flow</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="571267974%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="get-items-for-report-flow.html"><span class="token function">getItemsForReportFlow</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">reportId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/Flow///PointingToDeclaration/">Flow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-item/index.html">StockOpnameItem</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Mengambil semua item rincian untuk sebuah laporan sebagai Flow.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="470848246%2FFunctions%2F492899073" anchor-label="getItemsForReportList" id="470848246%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-items-for-report-list.html"><span>get</span><wbr></wbr><span>Items</span><wbr></wbr><span>For</span><wbr></wbr><span>Report</span><wbr></wbr><span><span>List</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="470848246%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="get-items-for-report-list.html"><span class="token function">getItemsForReportList</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">reportId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-item/index.html">StockOpnameItem</a><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Mengambil semua item rincian untuk sebuah laporan sebagai List.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1183383741%2FFunctions%2F492899073" anchor-label="getLatestReport" id="-1183383741%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-latest-report.html"><span>get</span><wbr></wbr><span>Latest</span><wbr></wbr><span><span>Report</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1183383741%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="get-latest-report.html"><span class="token function">getLatestReport</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-report/index.html">StockOpnameReport</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Mengambil laporan terakhir yang dibuat.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1509862943%2FFunctions%2F492899073" anchor-label="getReportById" id="-1509862943%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-report-by-id.html"><span>get</span><wbr></wbr><span>Report</span><wbr></wbr><span>By</span><wbr></wbr><span><span>Id</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1509862943%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="get-report-by-id.html"><span class="token function">getReportById</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">reportId<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-report/index.html">StockOpnameReport</a><span class="token operator">?</span></div><div class="brief "><p class="paragraph">Mengambil satu ringkasan laporan berdasarkan ID-nya.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="587737749%2FFunctions%2F492899073" anchor-label="getTotalBookCountInMaster" id="587737749%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-total-book-count-in-master.html"><span>get</span><wbr></wbr><span>Total</span><wbr></wbr><span>Book</span><wbr></wbr><span>Count</span><wbr></wbr><span>In</span><wbr></wbr><span><span>Master</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="587737749%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="get-total-book-count-in-master.html"><span class="token function">getTotalBookCountInMaster</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div><div class="brief "><p class="paragraph">Menghitung jumlah total buku yang ada di data master.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1481464375%2FFunctions%2F492899073" anchor-label="getUntaggedBooksFlow" id="-1481464375%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="get-untagged-books-flow.html"><span>get</span><wbr></wbr><span>Untagged</span><wbr></wbr><span>Books</span><wbr></wbr><span><span>Flow</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1481464375%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">fun </span><a href="get-untagged-books-flow.html"><span class="token function">getUntaggedBooksFlow</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span><span class="token operator">: </span><span data-unresolved-link="kotlinx.coroutines.flow/Flow///PointingToDeclaration/">Flow</span><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a><span class="token operator">&gt;</span><span class="token operator">&gt;</span></div><div class="brief "><p class="paragraph">Mengambil semua buku yang belum memiliki tag RFID.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1286975700%2FFunctions%2F492899073" anchor-label="insertAllBookMasters" id="1286975700%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="insert-all-book-masters.html"><span>insert</span><wbr></wbr><span>All</span><wbr></wbr><span>Book</span><wbr></wbr><span><span>Masters</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1286975700%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="insert-all-book-masters.html"><span class="token function">insertAllBookMasters</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">books<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Memasukkan sekumpulan buku ke database (misalnya saat import).</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="2119363036%2FFunctions%2F492899073" anchor-label="insertAllStockOpnameItems" id="2119363036%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="insert-all-stock-opname-items.html"><span>insert</span><wbr></wbr><span>All</span><wbr></wbr><span>Stock</span><wbr></wbr><span>Opname</span><wbr></wbr><span><span>Items</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2119363036%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="insert-all-stock-opname-items.html"><span class="token function">insertAllStockOpnameItems</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">items<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-item/index.html">StockOpnameItem</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Memasukkan sekumpulan item rincian laporan.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-51530888%2FFunctions%2F492899073" anchor-label="insertOrUpdateBookMaster" id="-51530888%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="insert-or-update-book-master.html"><span>insert</span><wbr></wbr><span>Or</span><wbr></wbr><span>Update</span><wbr></wbr><span>Book</span><wbr></wbr><span><span>Master</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-51530888%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="insert-or-update-book-master.html"><span class="token function">insertOrUpdateBookMaster</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">bookMaster<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a></div><div class="brief "><p class="paragraph">Memasukkan atau memperbarui satu buku di database.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="208693148%2FFunctions%2F492899073" anchor-label="insertOrUpdateStockOpnameItem" id="208693148%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="insert-or-update-stock-opname-item.html"><span>insert</span><wbr></wbr><span>Or</span><wbr></wbr><span>Update</span><wbr></wbr><span>Stock</span><wbr></wbr><span>Opname</span><wbr></wbr><span><span>Item</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="208693148%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="insert-or-update-stock-opname-item.html"><span class="token function">insertOrUpdateStockOpnameItem</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">item<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-item/index.html">StockOpnameItem</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Memasukkan atau memperbarui satu item rincian laporan.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-465213882%2FFunctions%2F492899073" anchor-label="insertReport" id="-465213882%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="insert-report.html"><span>insert</span><wbr></wbr><span><span>Report</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-465213882%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="insert-report.html"><span class="token function">insertReport</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">report<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-report/index.html">StockOpnameReport</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a></div><div class="brief "><p class="paragraph">Memasukkan satu ringkasan laporan baru.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1237592855%2FFunctions%2F492899073" anchor-label="insertStockOpnameReportWithItems" id="1237592855%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="insert-stock-opname-report-with-items.html"><span>insert</span><wbr></wbr><span>Stock</span><wbr></wbr><span>Opname</span><wbr></wbr><span>Report</span><wbr></wbr><span>With</span><wbr></wbr><span><span>Items</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1237592855%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="insert-stock-opname-report-with-items.html"><span class="token function">insertStockOpnameReportWithItems</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">report<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-report/index.html">StockOpnameReport</a><span class="token punctuation">, </span></span><span class="parameter ">items<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-item/index.html">StockOpnameItem</a><span class="token operator">&gt;</span></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a></div><div class="brief "><p class="paragraph">Menyimpan satu sesi opname lengkap (ringkasan laporan dan semua itemnya) dalam satu transaksi yang aman.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="183875825%2FFunctions%2F492899073" anchor-label="resetAllBookOpnameStatusesAndClearSessionData" id="183875825%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="reset-all-book-opname-statuses-and-clear-session-data.html"><span>reset</span><wbr></wbr><span>All</span><wbr></wbr><span>Book</span><wbr></wbr><span>Opname</span><wbr></wbr><span>Statuses</span><wbr></wbr><span>And</span><wbr></wbr><span>Clear</span><wbr></wbr><span>Session</span><wbr></wbr><span><span>Data</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="183875825%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="reset-all-book-opname-statuses-and-clear-session-data.html"><span class="token function">resetAllBookOpnameStatusesAndClearSessionData</span></a><span class="token punctuation">(</span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Mereset status semua buku untuk memulai sesi opname baru. Ini adalah operasi transaksional untuk memastikan konsistensi.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="842861204%2FFunctions%2F492899073" anchor-label="updateBookMaster" id="842861204%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="update-book-master.html"><span>update</span><wbr></wbr><span>Book</span><wbr></wbr><span><span>Master</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="842861204%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="update-book-master.html"><span class="token function">updateBookMaster</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">bookMaster<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-book-master/index.html">BookMaster</a></span></span><span class="token punctuation">)</span><span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></div><div class="brief "><p class="paragraph">Memperbarui satu record buku.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="681378703%2FFunctions%2F492899073" anchor-label="updateBookOpnameStatusByItemCode" id="681378703%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="update-book-opname-status-by-item-code.html"><span>update</span><wbr></wbr><span>Book</span><wbr></wbr><span>Opname</span><wbr></wbr><span>Status</span><wbr></wbr><span>By</span><wbr></wbr><span>Item</span><wbr></wbr><span><span>Code</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="681378703%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="update-book-opname-status-by-item-code.html"><span class="token function">updateBookOpnameStatusByItemCode</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">itemCode<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">status<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-opname-status/index.html">OpnameStatus</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter ">timestamp<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter ">actualLocation<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Memperbarui status opname sebuah buku berdasarkan kode itemnya.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-93448770%2FFunctions%2F492899073" anchor-label="updateBookOpnameStatusByRfid" id="-93448770%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="update-book-opname-status-by-rfid.html"><span>update</span><wbr></wbr><span>Book</span><wbr></wbr><span>Opname</span><wbr></wbr><span>Status</span><wbr></wbr><span>By</span><wbr></wbr><span><span>Rfid</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-93448770%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="update-book-opname-status-by-rfid.html"><span class="token function">updateBookOpnameStatusByRfid</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">rfidTag<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">status<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-opname-status/index.html">OpnameStatus</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter ">timestamp<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter ">actualLocation<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Memperbarui status opname sebuah buku berdasarkan tag RFID-nya.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-1261806536%2FFunctions%2F492899073" anchor-label="updateFullRfidDetailsForBook" id="-1261806536%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="update-full-rfid-details-for-book.html"><span>update</span><wbr></wbr><span>Full</span><wbr></wbr><span>Rfid</span><wbr></wbr><span>Details</span><wbr></wbr><span>For</span><wbr></wbr><span><span>Book</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-1261806536%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="update-full-rfid-details-for-book.html"><span class="token function">updateFullRfidDetailsForBook</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">itemCode<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">newRfidTagHex<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter ">newTid<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter ">newPairingStatus<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-pairing-status/index.html">PairingStatus</a><span class="token punctuation">, </span></span><span class="parameter ">pairingTimestamp<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Memperbarui semua detail RFID (EPC, TID, status, waktu) untuk sebuah buku. Berguna saat proses penulisan EPC baru ke tag.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="1372221077%2FFunctions%2F492899073" anchor-label="updateOpnameStatusForBookIds" id="1372221077%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="update-opname-status-for-book-ids.html"><span>update</span><wbr></wbr><span>Opname</span><wbr></wbr><span>Status</span><wbr></wbr><span>For</span><wbr></wbr><span>Book</span><wbr></wbr><span><span>Ids</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="1372221077%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="update-opname-status-for-book-ids.html"><span class="token function">updateOpnameStatusForBookIds</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">bookIds<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a><span class="token operator">&lt;</span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator">&gt;</span><span class="token punctuation">, </span></span><span class="parameter ">newStatus<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-opname-status/index.html">OpnameStatus</a><span class="token punctuation">, </span></span><span class="parameter ">timestamp<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter ">actualLocation<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Memperbarui status opname untuk sekumpulan buku berdasarkan ID mereka.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="2132222830%2FFunctions%2F492899073" anchor-label="updatePairingDetailsForBook" id="2132222830%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="update-pairing-details-for-book.html"><span>update</span><wbr></wbr><span>Pairing</span><wbr></wbr><span>Details</span><wbr></wbr><span>For</span><wbr></wbr><span><span>Book</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="2132222830%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="update-pairing-details-for-book.html"><span class="token function">updatePairingDetailsForBook</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">itemCode<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token punctuation">, </span></span><span class="parameter ">newTid<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a><span class="token operator">?</span><span class="token punctuation">, </span></span><span class="parameter ">newPairingStatus<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-pairing-status/index.html">PairingStatus</a><span class="token punctuation">, </span></span><span class="parameter ">pairingTimestamp<span class="token operator">: </span><a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a><span class="token operator">?</span></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Memperbarui detail pairing (TID, status, waktu) untuk sebuah buku.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+<a data-name="-355036074%2FFunctions%2F492899073" anchor-label="updateReport" id="-355036074%2FFunctions%2F492899073" data-filterable-set=":app:dokkaHtml/release"></a>
+          <div class="table-row" data-filterable-current=":app:dokkaHtml/release" data-filterable-set=":app:dokkaHtml/release">
+            <div class="main-subrow keyValue ">
+              <div class=""><span class="inline-flex">
+                  <div><a href="update-report.html"><span>update</span><wbr></wbr><span><span>Report</span></span></a></div>
+<span class="anchor-wrapper"><span class="anchor-icon" pointing-to="-355036074%2FFunctions%2F492899073"></span>
+                    <div class="copy-popup-wrapper "><span class="copy-popup-icon"></span><span>Link copied to clipboard</span></div>
+                  </span></span></div>
+              <div>
+                <div class="title">
+                  <div class="platform-hinted " data-platform-hinted="data-platform-hinted"><div class="content sourceset-dependent-content" data-active="" data-togglable=":app:dokkaHtml/release"><div class="symbol monospace"><span class="token keyword">suspend </span><span class="token keyword">fun </span><a href="update-report.html"><span class="token function">updateReport</span></a><span class="token punctuation">(</span><span class="parameters "><span class="parameter ">report<span class="token operator">: </span><a href="../../com.example.aplikasistockopnameperpus.data.database/-stock-opname-report/index.html">StockOpnameReport</a></span></span><span class="token punctuation">)</span></div><div class="brief "><p class="paragraph">Memperbarui satu ringkasan laporan.</p></div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    <div class="footer">
+        <a href="#content" id="go-to-top-link" class="footer--button footer--button_go-to-top"></a>
+        <span>© 2025 Copyright</span>
+        <span class="pull-right">
+            <span>Generated by </span>
+            <a class="footer--link footer--link_external" href="https://github.com/Kotlin/dokka">
+                <span>dokka</span>
+            </a>
+        </span>
+    </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

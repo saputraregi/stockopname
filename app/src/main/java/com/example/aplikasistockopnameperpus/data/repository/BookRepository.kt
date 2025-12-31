@@ -1,3 +1,21 @@
+/**
+ * @file BookRepository.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief Bertindak sebagai perantara antara sumber data (database) dan ViewModel.
+ *
+ * @description
+ * Anggap file ini sebagai "Manajer Data Utama" atau "Satu Pintu" untuk semua kebutuhan data
+ * di dalam aplikasi. Repository ini menyembunyikan kerumitan dari mana data berasal (dalam
+ * hal ini, dari berbagai DAO di database Room). ViewModel tidak perlu tahu tentang Dao, ia
+ * cukup meminta data yang dibutuhkan ke Repository ini.
+ *
+ * Pola ini membuat arsitektur aplikasi lebih bersih, lebih mudah diuji, dan lebih fleksibel.
+ * Jika suatu saat sumber data berubah (misalnya, ditambah dari internet/API), perubahan
+ * hanya perlu dilakukan di sini tanpa memengaruhi ViewModel.
+ */
 package com.example.aplikasistockopnameperpus.data.repository
 
 import androidx.room.Transaction
@@ -9,15 +27,24 @@ import com.example.aplikasistockopnameperpus.data.database.StockOpnameItem
 import com.example.aplikasistockopnameperpus.data.database.StockOpnameItemDao
 import com.example.aplikasistockopnameperpus.data.database.StockOpnameReport
 import com.example.aplikasistockopnameperpus.data.database.StockOpnameReportDao
-import com.example.aplikasistockopnameperpus.model.FilterCriteria // PASTIKAN IMPORT INI ADA
-import com.example.aplikasistockopnameperpus.model.ScanMethod // Jika Anda memiliki fungsi findNewOrUnexpectedItemByIdentifier
-import com.example.aplikasistockopnameperpus.data.model.ReportItemData // Import DTO Anda
+import com.example.aplikasistockopnameperpus.model.FilterCriteria
+import com.example.aplikasistockopnameperpus.model.ScanMethod
+import com.example.aplikasistockopnameperpus.data.model.ReportItemData
 import com.example.aplikasistockopnameperpus.viewmodel.ReportFilterCriteria
 import com.example.aplikasistockopnameperpus.viewmodel.ReportSortOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
+/**
+ * Kelas yang mengelola semua sumber data untuk aplikasi.
+ * Ia menyediakan metode-metode bersih untuk ViewModel untuk berinteraksi dengan data,
+ * baik itu mengambil, menyimpan, atau memperbarui.
+ *
+ * @param bookMasterDao DAO untuk mengakses data master buku.
+ * @param stockOpnameReportDao DAO untuk mengakses data ringkasan laporan.
+ * @param stockOpnameItemDao DAO untuk mengakses data rincian item dalam laporan.
+ */
 class BookRepository(
     private val bookMasterDao: BookMasterDao,
     private val stockOpnameReportDao: StockOpnameReportDao,
@@ -25,14 +52,20 @@ class BookRepository(
 ) {
 
     // --- BookMaster Operations ---
+
+    /** Mengambil semua data master buku sebagai Flow, yang akan update otomatis di UI. */
     fun getAllBookMastersFlow(): Flow<List<BookMaster>> = bookMasterDao.getAllBooksFlow()
 
+    /**
+     * Mengambil data rincian laporan yang sudah digabung dengan detail buku, berdasarkan
+     * kriteria filter yang dinamis.
+     * @param reportId ID dari laporan yang ingin dilihat.
+     * @param criteria Objek yang berisi semua kriteria filter.
+     * @return Flow yang berisi daftar [ReportItemData] yang sudah difilter.
+     */
     fun getFilteredReportDataWithDetailsFlow(reportId: Long, criteria: FilterCriteria): Flow<List<ReportItemData>> {
         val statusQueryString: String? = criteria.opnameStatus?.name
-        // Anda bisa menambahkan logika tambahan di sini jika FilterCriteria
-        // memiliki filter yang tidak bisa langsung dipetakan ke parameter query DAO
-
-        return stockOpnameItemDao.getFilteredReportDataWithDetailsFlow( // Panggil fungsi DAO baru
+        return stockOpnameItemDao.getFilteredReportDataWithDetailsFlow(
             reportId = reportId,
             statusQuery = statusQueryString,
             titleQuery = criteria.titleQuery,
@@ -45,44 +78,86 @@ class BookRepository(
         )
     }
 
+    /** Mengambil semua data master buku sebagai List (pengambilan satu kali). */
     suspend fun getAllBookMastersList(): List<BookMaster> {
         return withContext(Dispatchers.IO) {
             bookMasterDao.getAllBooksList()
         }
     }
 
+    /**
+     * Mengambil daftar buku berdasarkan daftar ID yang diberikan.
+     * @param ids Daftar ID buku yang ingin diambil.
+     * @return Daftar [BookMaster].
+     */
     suspend fun getBooksByIdsList(ids: List<Long>): List<BookMaster> {
-        if (ids.isEmpty()) return emptyList() // Hindari query jika list ID kosong
+        if (ids.isEmpty()) return emptyList()
         return withContext(Dispatchers.IO) {
-            bookMasterDao.getBooksByIdsList(ids) // Fungsi ini perlu ada di BookMasterDao
+            bookMasterDao.getBooksByIdsList(ids)
         }
     }
 
+    /**
+     * Mengambil daftar laporan yang sudah difilter dan diurutkan.
+     * @param filter Kriteria filter (rentang tanggal, nama).
+     * @param sort Kriteria pengurutan.
+     * @return Flow yang berisi daftar [StockOpnameReport] yang cocok.
+     */
     fun getFilteredAndSortedStockOpnameReportsFlow(filter: ReportFilterCriteria?, sort: ReportSortOrder): Flow<List<StockOpnameReport>> {
         val startDateMillis = filter?.startDate?.time
-        val endDateMillis = filter?.endDate?.time // Ingat, untuk endDate, lebih baik set jam ke 23:59:59 di Activity
-        val nameQuery = filter?.nameQuery?.takeIf { it.isNotBlank() } // Kirim null jika query kosong
+        val endDateMillis = filter?.endDate?.time
+        val nameQuery = filter?.nameQuery?.takeIf { it.isNotBlank() }
         return stockOpnameReportDao.getFilteredAndSortedReports(startDateMillis, endDateMillis, nameQuery, sort.name)
     }
 
+    /** Mencari buku berdasarkan tag RFID (EPC). */
     suspend fun getBookByRfidTag(rfidTag: String): BookMaster? {
         return withContext(Dispatchers.IO) {
             bookMasterDao.getBookByRfidTag(rfidTag)
         }
     }
 
+    /** Mencari buku berdasarkan kode item (dari SLiMS). */
     suspend fun getBookByItemCode(itemCode: String): BookMaster? {
         return withContext(Dispatchers.IO) {
             bookMasterDao.getBookByItemCode(itemCode)
         }
     }
 
+    /** Memasukkan atau memperbarui satu buku di database. */
     suspend fun insertOrUpdateBookMaster(bookMaster: BookMaster): Long {
         return withContext(Dispatchers.IO) {
-            bookMasterDao.insertOrUpdateBook(bookMaster)
+            // 1. Cek apakah buku dengan itemCode tersebut sudah ada di database
+            val existingBook = bookMasterDao.getBookByItemCode(bookMaster.itemCode)
+
+            if (existingBook != null) {
+                // 2. Jika ADA, buat objek baru yang menggabungkan data
+                // Ambil info dasar dari Excel (bookMaster), tapi ambil info RFID dari database (existingBook)
+                val updatedBook = existingBook.copy(
+                    title = bookMaster.title,           // Update judul jika di Excel berubah
+                    locationName = bookMaster.locationName, // Update lokasi rak jika di Excel berubah
+                    // TETAPKAN data di bawah ini dari database agar tidak hilang:
+                    rfidTagHex = existingBook.rfidTagHex,
+                    tid = existingBook.tid,
+                    pairingStatus = existingBook.pairingStatus,
+                    pairingTimestamp = existingBook.pairingTimestamp,
+                    opnameStatus = existingBook.opnameStatus,
+                    lastSeenTimestamp = existingBook.lastSeenTimestamp,
+                    actualScannedLocation = existingBook.actualScannedLocation
+                )
+
+                // 3. Lakukan update
+                bookMasterDao.updateBook(updatedBook)
+                existingBook.id // Kembalikan ID yang sudah ada
+            } else {
+                // 4. Jika benar-benar buku BARU, baru masukkan sebagai data baru
+                bookMasterDao.insertBook(bookMaster)
+            }
         }
     }
 
+
+    /** Memasukkan sekumpulan buku ke database (misalnya saat import). */
     suspend fun insertAllBookMasters(books: List<BookMaster>) {
         withContext(Dispatchers.IO) {
             bookMasterDao.insertAll(books)
@@ -90,8 +165,11 @@ class BookRepository(
     }
 
     /**
-     * Updates pairing details (TID, status, timestamp) for a book by its item code.
-     * rfidTagHex is NOT updated here, assuming it's derived or set during initial import.
+     * Memperbarui detail pairing (TID, status, waktu) untuk sebuah buku.
+     * @param itemCode Kode item buku yang akan diperbarui.
+     * @param newTid TID baru dari tag.
+     * @param newPairingStatus Status pairing baru.
+     * @param pairingTimestamp Waktu pairing.
      */
     suspend fun updatePairingDetailsForBook(
         itemCode: String,
@@ -110,8 +188,13 @@ class BookRepository(
     }
 
     /**
-     * Updates full RFID details (rfidTagHex, TID, status, timestamp) for a book by its item code.
-     * Use this if rfidTagHex also needs to be updated during/after pairing.
+     * Memperbarui semua detail RFID (EPC, TID, status, waktu) untuk sebuah buku.
+     * Berguna saat proses penulisan EPC baru ke tag.
+     * @param itemCode Kode item buku yang akan diperbarui.
+     * @param newRfidTagHex EPC heksadesimal baru.
+     * @param newTid TID baru dari tag.
+     * @param newPairingStatus Status pairing baru.
+     * @param pairingTimestamp Waktu pairing.
      */
     suspend fun updateFullRfidDetailsForBook(
         itemCode: String,
@@ -131,6 +214,7 @@ class BookRepository(
         }
     }
 
+    /** Memperbarui status opname untuk sekumpulan buku berdasarkan ID mereka. */
     suspend fun updateOpnameStatusForBookIds(
         bookIds: List<Long>,
         newStatus: OpnameStatus,
@@ -142,6 +226,7 @@ class BookRepository(
         }
     }
 
+    /** Memperbarui status opname sebuah buku berdasarkan tag RFID-nya. */
     suspend fun updateBookOpnameStatusByRfid(
         rfidTag: String,
         status: OpnameStatus?,
@@ -153,6 +238,7 @@ class BookRepository(
         }
     }
 
+    /** Memperbarui status opname sebuah buku berdasarkan kode itemnya. */
     suspend fun updateBookOpnameStatusByItemCode(
         itemCode: String,
         status: OpnameStatus?,
@@ -164,10 +250,12 @@ class BookRepository(
         }
     }
 
-    // Fungsi baru untuk mendapatkan buku berdasarkan FilterCriteria
+    /**
+     * Mengambil daftar buku yang sudah difilter berdasarkan kriteria yang diberikan oleh UI.
+     * @param criteria Objek yang berisi semua kriteria filter.
+     * @return Flow yang berisi daftar [BookMaster] yang sudah difilter.
+     */
     fun getBooksByFilterCriteria(criteria: FilterCriteria): Flow<List<BookMaster>> {
-        // Meneruskan panggilan ke DAO dengan parameter yang sudah disiapkan
-        // Parameter string query akan menggunakan wildcard (%) dari DAO jika query LIKE digunakan
         return bookMasterDao.getFilteredBooks(
             statusFilter = criteria.opnameStatus,
             titleQuery = criteria.titleQuery,
@@ -176,106 +264,97 @@ class BookRepository(
             epcQuery = criteria.epcQuery,
             isNewOrUnexpectedFilter = criteria.isNewOrUnexpected
         )
-        // Tidak perlu withContext(Dispatchers.IO) di sini karena DAO mengembalikan Flow,
-        // dan Flow biasanya sudah berjalan di background thread yang ditentukan oleh Room.
     }
 
+    /**
+     * Mengambil daftar item rincian laporan yang sudah difilter.
+     * @param reportId ID dari laporan yang ingin dilihat rinciannya.
+     * @param criteria Objek yang berisi semua kriteria filter.
+     * @return Flow yang berisi daftar [StockOpnameItem] yang sudah difilter.
+     */
     fun getFilteredReportItemsFlow(reportId: Long, criteria: FilterCriteria): Flow<List<StockOpnameItem>> {
-        // Konversi OpnameStatus Enum ke String jika FilterCriteria.opnameStatus digunakan
-        // untuk memfilter StockOpnameItem.status (yang bertipe String).
         val statusQueryString: String? = criteria.opnameStatus?.name
-
-        // Anda mungkin juga perlu menangani criteria.isNewOrUnexpected di sini jika
-        // DAO Anda menerimanya sebagai Boolean tetapi Anda ingin logika yang lebih kompleks
-        // berdasarkan status string "NEW_ITEM" atau "UNKNOWN_ITEM_IN_REPORT_STATUS".
-        // Untuk saat ini, kita akan meneruskannya langsung jika DAO Anda sudah menanganinya.
-
         return stockOpnameItemDao.getFilteredReportItemsFlow(
             reportId = reportId,
-            statusQuery = statusQueryString, // Menggunakan hasil konversi di atas
+            statusQuery = statusQueryString,
             titleQuery = criteria.titleQuery,
             itemCodeQuery = criteria.itemCodeQuery,
             locationQuery = criteria.locationQuery,
             epcQuery = criteria.epcQuery,
-            isNewOrUnexpectedFilter = criteria.isNewOrUnexpected // Teruskan langsung
+            isNewOrUnexpectedFilter = criteria.isNewOrUnexpected
         )
     }
 
-    // Di dalam class BookRepository
+    /** Mencari buku berdasarkan EPC-nya (alternatif dari getBookByRfidTag). */
     suspend fun findBookByEpc(epc: String): BookMaster? {
         return bookMasterDao.getBookByEpc(epc)
     }
 
-
-    // Fungsi baru untuk mendapatkan total buku di master (digunakan di report saving)
+    /** Menghitung jumlah total buku yang ada di data master. */
     suspend fun getTotalBookCountInMaster(): Int {
         return withContext(Dispatchers.IO) {
-            bookMasterDao.getTotalBookCount() // Anda perlu menambahkan fungsi ini di BookMasterDao
+            bookMasterDao.getTotalBookCount()
         }
     }
 
-
-    // Fungsi baru untuk mencari item baru/tak terduga berdasarkan identifier (digunakan di ViewModel saat scan)
+    /**
+     * Mencari item yang ditandai sebagai "baru/tidak terduga" berdasarkan EPC atau Barcode.
+     * @param identifier EPC atau kode item yang akan dicari.
+     * @param method Metode pemindaian (UHF atau BARCODE).
+     * @return [BookMaster] jika ditemukan, atau `null`.
+     */
     suspend fun findNewOrUnexpectedItemByIdentifier(identifier: String, method: ScanMethod): BookMaster? {
         return withContext(Dispatchers.IO) {
             when (method) {
                 ScanMethod.UHF -> bookMasterDao.findNewOrUnexpectedByEpc(identifier)
                 ScanMethod.BARCODE -> bookMasterDao.findNewOrUnexpectedByItemCode(identifier)
-                // Anda perlu menambahkan fungsi findNewOrUnexpectedByEpc dan findNewOrUnexpectedByItemCode di BookMasterDao
             }
         }
     }
 
-
-    // Fungsi baru yang lebih komprehensif untuk mereset status buku dan data sesi
-    // (dipanggil dari ViewModel saat startNewOpnameSession)
+    /**
+     * Mereset status semua buku untuk memulai sesi opname baru.
+     * Ini adalah operasi transaksional untuk memastikan konsistensi.
+     */
     @Transaction
     suspend fun resetAllBookOpnameStatusesAndClearSessionData() {
         withContext(Dispatchers.IO) {
-            // 1. Reset status semua buku di BookMaster ke NOT_SCANNED dan isNewOrUnexpected ke false
             bookMasterDao.resetAllBookOpnameStatusForNewSession(OpnameStatus.NOT_SCANNED, false)
-            // 2. Hapus temporary data atau data sesi lama jika ada (misalnya, jika Anda punya tabel sesi terpisah)
-            // Untuk saat ini, kita hanya fokus pada reset status BookMaster.
-            // Jika Anda memiliki tabel lain untuk item sesi yang tidak permanen, hapus di sini.
         }
     }
 
-
+    /** Mengambil semua buku yang belum memiliki tag RFID. */
     fun getUntaggedBooksFlow(): Flow<List<BookMaster>> {
         return bookMasterDao.getUntaggedBooksFlow()
     }
 
+    /** Mengambil semua buku dengan status pairing tertentu (sebagai Flow). */
     fun getBooksByPairingStatusFlow(status: PairingStatus): Flow<List<BookMaster>> {
         return bookMasterDao.getBooksByPairingStatusFlow(status)
     }
 
+    /** Mengambil semua buku dengan status pairing tertentu (sebagai List). */
     suspend fun getBooksByPairingStatusList(status: PairingStatus): List<BookMaster> {
         return withContext(Dispatchers.IO) {
             bookMasterDao.getBooksByPairingStatusList(status)
         }
     }
 
-    // Fungsi resetAllBookOpnameStatusForNewSession LAMA bisa dihapus atau diganti dengan yang baru di atas
-    /*
-    suspend fun resetAllBookOpnameStatusForNewSession() {
-        withContext(Dispatchers.IO) {
-            bookMasterDao.resetAllBookOpnameStatusForNewSession()
-        }
-    }
-    */
-
+    /** Menghapus semua buku dari data master. Operasi ini tidak dapat diurungkan. */
     suspend fun clearAllBookMasters() {
         withContext(Dispatchers.IO) {
             bookMasterDao.clearAllBooks()
         }
     }
 
+    /** Memperbarui satu record buku. */
     suspend fun updateBookMaster(bookMaster: BookMaster): Int {
         return withContext(Dispatchers.IO) {
             bookMasterDao.updateBook(bookMaster)
         }
     }
 
+    /** Menghapus satu record buku. */
     suspend fun deleteBookMaster(bookMaster: BookMaster): Int {
         return withContext(Dispatchers.IO) {
             bookMasterDao.deleteBook(bookMaster)
@@ -283,89 +362,83 @@ class BookRepository(
     }
 
     // --- StockOpnameReport Operations ---
+
+    /** Mengambil semua ringkasan laporan sebagai Flow. */
     fun getAllStockOpnameReportsFlow(): Flow<List<StockOpnameReport>> = stockOpnameReportDao.getAllReportsFlow()
 
+    /** Mengambil satu ringkasan laporan berdasarkan ID-nya. */
     suspend fun getReportById(reportId: Long): StockOpnameReport? {
         return withContext(Dispatchers.IO) {
             stockOpnameReportDao.getReportById(reportId)
         }
     }
 
+    /**
+     * Menyimpan satu sesi opname lengkap (ringkasan laporan dan semua itemnya)
+     * dalam satu transaksi yang aman.
+     * @param report Objek ringkasan laporan.
+     * @param items Daftar semua item yang tercatat dalam sesi tersebut.
+     * @return ID dari laporan baru yang berhasil dibuat.
+     */
     @Transaction
     suspend fun insertStockOpnameReportWithItems(report: StockOpnameReport, items: List<StockOpnameItem>): Long {
         return withContext(Dispatchers.IO) {
-            val newReportId = stockOpnameReportDao.insertReport(report) // <-- dipastikan return Long
+            val newReportId = stockOpnameReportDao.insertReport(report)
             if (newReportId > 0) {
                 val itemsWithReportId = items.map { item ->
                     item.copy(reportId = newReportId)
-                }
-                stockOpnameItemDao.insertAllItems(itemsWithReportId) // <-- return Unit, ini OK
-            }
-            newReportId // <-- Ini yang di-return dari blok withContext, tipenya Long
-        }
-    }
-
-    suspend fun getLatestReport(): StockOpnameReport? {
-        return withContext(Dispatchers.IO) {
-            stockOpnameReportDao.getLatestReport()
-        }
-    }
-
-    suspend fun insertReport(report: StockOpnameReport): Long {
-        return withContext(Dispatchers.IO) {
-            stockOpnameReportDao.insertReport(report)
-        }
-    }
-
-    suspend fun updateReport(report: StockOpnameReport) {
-        withContext(Dispatchers.IO) {
-            stockOpnameReportDao.updateReport(report)
-        }
-    }
-
-
-    // --- StockOpnameItem Operations ---
-    fun getItemsForReportFlow(reportId: Long): Flow<List<StockOpnameItem>> =
-        stockOpnameItemDao.getItemsForReportFlow(reportId)
-
-    suspend fun getItemsForReportList(reportId: Long): List<StockOpnameItem> {
-        return withContext(Dispatchers.IO) {
-            stockOpnameItemDao.getItemsForReportList(reportId)
-        }
-    }
-
-    suspend fun insertAllStockOpnameItems(items: List<StockOpnameItem>) {
-        withContext(Dispatchers.IO) {
-            stockOpnameItemDao.insertAllItems(items)
-        }
-    }
-
-    suspend fun insertOrUpdateStockOpnameItem(item: StockOpnameItem) { // Tipe kembalian diubah menjadi Unit (implisit)
-        withContext(Dispatchers.IO) {
-            stockOpnameItemDao.insertOrUpdateItem(item) // DAO mengembalikan Unit
-        }
-    }
-
-    // --- Combined Operations ---
-    // Fungsi saveFullStockOpnameSession LAMA bisa dihapus jika insertStockOpnameReportWithItems
-    // sudah mencakup fungsionalitasnya atau jika Anda mengandalkan logika di ViewModel untuk save.
-    /*
-    @Transaction
-    suspend fun saveFullStockOpnameSession(
-        reportDetails: StockOpnameReport,
-        itemsInSession: List<StockOpnameItem>
-    ): Long {
-        return withContext(Dispatchers.IO) {
-            val newReportId = stockOpnameReportDao.insertReport(reportDetails)
-            if (newReportId > 0) {
-                val itemsWithReportId = itemsInSession.map { item ->
-                    if (item.reportId == 0L) item.copy(reportId = newReportId) else item
                 }
                 stockOpnameItemDao.insertAllItems(itemsWithReportId)
             }
             newReportId
         }
     }
-    */
-}
 
+    /** Mengambil laporan terakhir yang dibuat. */
+    suspend fun getLatestReport(): StockOpnameReport? {
+        return withContext(Dispatchers.IO) {
+            stockOpnameReportDao.getLatestReport()
+        }
+    }
+
+    /** Memasukkan satu ringkasan laporan baru. */
+    suspend fun insertReport(report: StockOpnameReport): Long {
+        return withContext(Dispatchers.IO) {
+            stockOpnameReportDao.insertReport(report)
+        }
+    }
+
+    /** Memperbarui satu ringkasan laporan. */
+    suspend fun updateReport(report: StockOpnameReport) {
+        withContext(Dispatchers.IO) {
+            stockOpnameReportDao.updateReport(report)
+        }
+    }
+
+    // --- StockOpnameItem Operations ---
+
+    /** Mengambil semua item rincian untuk sebuah laporan sebagai Flow. */
+    fun getItemsForReportFlow(reportId: Long): Flow<List<StockOpnameItem>> =
+        stockOpnameItemDao.getItemsForReportFlow(reportId)
+
+    /** Mengambil semua item rincian untuk sebuah laporan sebagai List. */
+    suspend fun getItemsForReportList(reportId: Long): List<StockOpnameItem> {
+        return withContext(Dispatchers.IO) {
+            stockOpnameItemDao.getItemsForReportList(reportId)
+        }
+    }
+
+    /** Memasukkan sekumpulan item rincian laporan. */
+    suspend fun insertAllStockOpnameItems(items: List<StockOpnameItem>) {
+        withContext(Dispatchers.IO) {
+            stockOpnameItemDao.insertAllItems(items)
+        }
+    }
+
+    /** Memasukkan atau memperbarui satu item rincian laporan. */
+    suspend fun insertOrUpdateStockOpnameItem(item: StockOpnameItem) {
+        withContext(Dispatchers.IO) {
+            stockOpnameItemDao.insertOrUpdateItem(item)
+        }
+    }
+}

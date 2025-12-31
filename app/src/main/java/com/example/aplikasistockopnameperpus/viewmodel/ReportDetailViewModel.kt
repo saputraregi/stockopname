@@ -1,3 +1,24 @@
+/**
+ * @file ReportDetailViewModel.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief "Manajer Detail Laporan": Mengelola tampilan rincian hasil stock opname dan proses ekspor data.
+ *
+ * @description
+ * ViewModel ini adalah otak di balik layar "Detail Laporan". Setelah pengguna menyelesaikan
+ * sebuah sesi stock opname, ViewModel ini bertugas untuk menyusun kembali data tersebut agar
+ * mudah dibaca, difilter (disaring), dan diekspor ke dalam bentuk file dokumen (TXT).
+ *
+ * Fungsi utama meliputi:
+ * 1. Mengambil ringkasan laporan (judul sesi, tanggal, dll) dari database.
+ * 2. Menampilkan daftar buku yang termasuk dalam laporan tersebut secara otomatis.
+ * 3. Menyediakan fitur pencarian dan penyaringan buku berdasarkan status (Ditemukan, Hilang, dll).
+ * 4. Mengubah status data yang rumit menjadi teks dan warna yang mudah dimengerti pengguna.
+ * 5. Mengekspor daftar kode buku hasil opname ke dalam file TXT di folder Download HP.
+ */
+
 package com.example.aplikasistockopnameperpus.viewmodel
 
 import android.app.Application
@@ -13,8 +34,7 @@ import com.example.aplikasistockopnameperpus.R
 import com.example.aplikasistockopnameperpus.data.database.BookMaster
 import com.example.aplikasistockopnameperpus.data.database.OpnameStatus
 import com.example.aplikasistockopnameperpus.data.database.PairingStatus
-// import com.example.aplikasistockopnameperpus.data.database.StockOpnameItem // Tidak langsung digunakan jika DTO sudah ada
-import com.example.aplikasistockopnameperpus.data.model.ReportItemData // Import DTO Anda
+import com.example.aplikasistockopnameperpus.data.model.ReportItemData
 import com.example.aplikasistockopnameperpus.data.repository.BookRepository
 import com.example.aplikasistockopnameperpus.model.FilterCriteria
 import com.example.aplikasistockopnameperpus.util.Constants
@@ -29,35 +49,55 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// UI State untuk proses global di ReportDetailActivity
+/**
+ * Representasi status layar (Sedang Menunggu, Memuat Data, Terjadi Error, atau Berhasil).
+ */
 sealed class ReportDetailGlobalState {
+    /** Kondisi diam atau menunggu perintah. */
     data object Idle : ReportDetailGlobalState()
+    /** Kondisi saat aplikasi sedang sibuk mengambil data dari database. */
     data object Loading : ReportDetailGlobalState()
+    /** Kondisi saat terjadi kesalahan (misal: data tidak ditemukan). */
     data class Error(val message: String) : ReportDetailGlobalState()
+    /** Kondisi saat sebuah aksi (seperti ekspor) berhasil diselesaikan. */
     data class Success(val message: String? = null) : ReportDetailGlobalState()
 }
 
+/**
+ * Kelas pengelola logika untuk layar rincian laporan stock opname.
+ */
 class ReportDetailViewModel(
     application: Application,
     val reportId: Long
 ) : AndroidViewModel(application) {
 
+    /** Akses ke gudang data utama aplikasi. */
     private val bookRepository: BookRepository = (application as MyApplication).bookRepository
 
+    /** Aliran status proses di layar (Loading/Error/Success). */
     private val _globalListState = MutableStateFlow<ReportDetailGlobalState>(ReportDetailGlobalState.Idle)
     val globalListState: StateFlow<ReportDetailGlobalState> = _globalListState.asStateFlow()
 
+    /** Kriteria penyaringan data yang sedang diterapkan oleh pengguna. */
     private val _currentReportFilterCriteria = MutableStateFlow(FilterCriteria())
     val currentReportFilterCriteria: StateFlow<FilterCriteria> = _currentReportFilterCriteria.asStateFlow()
 
+    /**
+     * Mengambil informasi kepala (header) laporan seperti nama sesi dan tanggal.
+     * @param reportId ID unik laporan yang ingin dilihat.
+     */
     suspend fun getReportHeaderDetails(reportId: Long): com.example.aplikasistockopnameperpus.data.database.StockOpnameReport? {
         return bookRepository.getReportById(reportId)
     }
 
+    /**
+     * Aliran data daftar buku yang sudah difilter dan siap ditampilkan ke layar.
+     * Secara otomatis memperbarui tampilan jika pengguna mengubah kata kunci pencarian.
+     */
     val filteredReportDisplayItems: StateFlow<List<BookMasterDisplayWrapper>> = _currentReportFilterCriteria
-        .debounce(300)
+        .debounce(300) // Menunggu jeda mengetik 0.3 detik agar aplikasi tidak lemot
         .flatMapLatest { criteria ->
-            Log.d("ReportDetailVM", "Filter criteria changed: $criteria, for reportId: $reportId")
+            Log.d("ReportDetailVM", "Filter diubah, memuat ulang rincian untuk laporan: $reportId")
             _globalListState.value = ReportDetailGlobalState.Loading
             bookRepository.getFilteredReportDataWithDetailsFlow(reportId, criteria)
                 .map { reportDataList ->
@@ -66,7 +106,7 @@ class ReportDetailViewModel(
                     }
                 }
                 .catch { e ->
-                    Log.e("ReportDetailVM", "Error loading/filtering report items", e)
+                    Log.e("ReportDetailVM", "Gagal memuat rincian laporan", e)
                     _globalListState.value = ReportDetailGlobalState.Error(
                         getApplication<Application>().getString(R.string.error_loading_report_items, e.message ?: "Unknown error")
                     )
@@ -74,6 +114,7 @@ class ReportDetailViewModel(
                 }
         }
         .onEach { displayWrappers ->
+            // Mengatur status akhir layar setelah data selesai dimuat
             if (_globalListState.value is ReportDetailGlobalState.Loading) {
                 _globalListState.value = if (displayWrappers.isEmpty() && _currentReportFilterCriteria.value == FilterCriteria()) {
                     ReportDetailGlobalState.Error(getApplication<Application>().getString(R.string.message_no_items_for_this_report))
@@ -81,7 +122,6 @@ class ReportDetailViewModel(
                     ReportDetailGlobalState.Idle
                 }
             }
-            Log.d("ReportDetailVM", "Received ${displayWrappers.size} display wrappers for reportId: $reportId")
         }
         .stateIn(
             scope = viewModelScope,
@@ -90,14 +130,21 @@ class ReportDetailViewModel(
         )
 
     init {
-        Log.d("ReportDetailVM", "ViewModel initialized for reportId: $reportId")
+        Log.d("ReportDetailVM", "ViewModel siap untuk laporan ID: $reportId")
     }
 
+    /**
+     * Menerapkan filter atau penyaringan baru pada daftar rincian laporan.
+     * @param newCriteria Kriteria baru (misal: hanya tampilkan yang statusnya 'Hilang').
+     */
     fun applyFilterToReportItems(newCriteria: FilterCriteria) {
-        Log.d("ReportDetailVM", "Applying new filter criteria: $newCriteria")
         _currentReportFilterCriteria.value = newCriteria
     }
 
+    /**
+     * Membangun teks deskripsi filter yang sedang aktif untuk ditampilkan sebagai petunjuk di layar.
+     * Contoh: "Status: DITEMUKAN, Lokasi: Rak A".
+     */
     fun buildActiveFilterDescription(): String? {
         val criteria = _currentReportFilterCriteria.value
         if (criteria == FilterCriteria()) return null
@@ -115,6 +162,10 @@ class ReportDetailViewModel(
         return if (filters.isEmpty()) null else context.getString(R.string.filter_desc_active_prefix, filters.joinToString(", "))
     }
 
+    /**
+     * Fungsi internal untuk mengubah data mentah dari database menjadi format "Wrapper" yang siap
+     * ditempelkan ke tampilan layar (menentukan warna teks, bahasa status, dll).
+     */
     private fun mapReportItemDataToDisplayWrapper(
         data: ReportItemData,
         context: Context
@@ -122,6 +173,7 @@ class ReportDetailViewModel(
         val stockOpnameItem = data.stockOpnameItem
         val bookMaster = data.bookMaster
 
+        // 1. Mengolah Teks dan Warna Status Pemasangan RFID (Pairing)
         val displayPairingStatusText: String
         val displayPairingStatusColor: Int
         when (bookMaster?.pairingStatus) {
@@ -155,6 +207,7 @@ class ReportDetailViewModel(
             }
         }
 
+        // 2. Mengolah Teks dan Warna Status Stock Opname (Ditemukan/Hilang/Baru)
         val displayOpnameStatusText: String
         val displayOpnameStatusColor: Int
         val dateFormat = SimpleDateFormat(Constants.DISPLAY_DATE_TIME_FORMAT, Locale.getDefault())
@@ -162,8 +215,7 @@ class ReportDetailViewModel(
         val currentOpnameStatusFromString = stockOpnameItem.status
         val currentOpnameStatus: OpnameStatus = try {
             OpnameStatus.valueOf(currentOpnameStatusFromString.uppercase(Locale.ROOT))
-        } catch (e: Exception) { // IllegalArgumentException atau NullPointerException jika status null
-            Log.w("ReportDetailVM", "Invalid or null status string in StockOpnameItem: '$currentOpnameStatusFromString'", e)
+        } catch (e: Exception) {
             if (stockOpnameItem.isNewOrUnexpectedItem) OpnameStatus.NEW_ITEM else OpnameStatus.NOT_SCANNED
         }
 
@@ -186,8 +238,9 @@ class ReportDetailViewModel(
             }
         }
 
+        // 3. Mengolah informasi waktu terakhir buku terlihat
         var displayLastSeenInfo: String? = null
-        stockOpnameItem.scanTimestamp?.let { // scanTimestamp adalah Long
+        stockOpnameItem.scanTimestamp?.let {
             var seenInfo = dateFormat.format(Date(it))
             stockOpnameItem.actualLocationIfDifferent?.takeIf { loc -> loc.isNotBlank() }?.let { loc ->
                 seenInfo += " ${context.getString(R.string.opname_last_seen_at_location_prefix_short, loc)}"
@@ -195,14 +248,15 @@ class ReportDetailViewModel(
             displayLastSeenInfo = seenInfo.trim()
         }
 
+        // 4. Menyusun objek data final untuk ditampilkan di baris daftar buku
         val effectiveBookMaster = bookMaster ?: BookMaster(
-            id = 0L, // Tidak ada ID BookMaster langsung dari StockOpnameItem
+            id = 0L,
             itemCode = stockOpnameItem.itemCodeMaster ?: stockOpnameItem.rfidTagHexScanned ?: context.getString(R.string.identifier_unknown),
             title = stockOpnameItem.titleMaster ?: context.getString(R.string.title_unknown_item),
             locationName = stockOpnameItem.expectedLocationMaster ?: stockOpnameItem.actualLocationIfDifferent ?: context.getString(R.string.location_unknown),
             rfidTagHex = stockOpnameItem.rfidTagHexScanned,
             pairingStatus = PairingStatus.NOT_PAIRED,
-            opnameStatus = currentOpnameStatus, // Gunakan hasil konversi enum
+            opnameStatus = currentOpnameStatus,
             isNewOrUnexpected = stockOpnameItem.isNewOrUnexpectedItem,
             lastSeenTimestamp = stockOpnameItem.scanTimestamp,
             actualScannedLocation = stockOpnameItem.actualLocationIfDifferent
@@ -220,9 +274,15 @@ class ReportDetailViewModel(
         )
     }
 
+    /** Status khusus untuk proses ekspor ke file TXT. */
     private val _exportTxtState = MutableStateFlow<ReportDetailGlobalState>(ReportDetailGlobalState.Idle)
     val exportTxtState: StateFlow<ReportDetailGlobalState> = _exportTxtState.asStateFlow()
 
+    /**
+     * Mengekspor daftar kode item yang saat ini tampil di layar ke dalam file TXT.
+     * Hasil ekspor akan disimpan di folder "Downloads" perangkat.
+     * @param baseFileName Nama dasar untuk file yang akan dibuat.
+     */
     fun exportFilteredItemCodesToTxt(baseFileName: String) {
         val currentDisplayItems = filteredReportDisplayItems.value
         if (currentDisplayItems.isEmpty()) {
@@ -231,6 +291,7 @@ class ReportDetailViewModel(
         }
         _exportTxtState.value = ReportDetailGlobalState.Loading
         viewModelScope.launch {
+            // Ambil hanya kode item (barcode) dari daftar buku
             val itemCodes = currentDisplayItems.mapNotNull {
                 it.bookMaster.itemCode?.takeIf { code -> code.isNotBlank() && code != getApplication<Application>().getString(R.string.identifier_unknown) }
             }
@@ -255,8 +316,9 @@ class ReportDetailViewModel(
         }
     }
 
-
-
+    /**
+     * Fungsi internal untuk melakukan proses penulisan teks ke dalam file fisik di memori HP.
+     */
     private suspend fun writeTextToFile(context: Application, fileName: String, content: String): Uri? {
         return withContext(Dispatchers.IO) {
             val exportDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
@@ -269,21 +331,27 @@ class ReportDetailViewModel(
             val file = File(exportDir, fileName)
             try {
                 FileWriter(file).use { writer -> writer.write(content) }
-                Log.i("ReportDetailVM", "TXT Exported to: ${file.absolutePath}")
+                Log.i("ReportDetailVM", "File TXT berhasil dibuat di: ${file.absolutePath}")
                 return@withContext Uri.fromFile(file)
             } catch (e: IOException) {
-                Log.e("ReportDetailVM", "Error writing TXT file", e)
+                Log.e("ReportDetailVM", "Gagal menulis file TXT", e)
                 return@withContext null
             }
         }
     }
 
+    /**
+     * Meriset status ekspor kembali ke kondisi 'Idle' agar pesan sukses tidak muncul berulang kali.
+     */
     fun clearExportState() {
         if (_exportTxtState.value !is ReportDetailGlobalState.Idle && _exportTxtState.value !is ReportDetailGlobalState.Loading) {
             _exportTxtState.value = ReportDetailGlobalState.Idle
         }
     }
 
+    /**
+     * Membersihkan pesan kesalahan pada daftar utama agar pengguna bisa mencoba aksi lain.
+     */
     fun clearGlobalListError() {
         if (_globalListState.value is ReportDetailGlobalState.Error) {
             _globalListState.value = ReportDetailGlobalState.Idle

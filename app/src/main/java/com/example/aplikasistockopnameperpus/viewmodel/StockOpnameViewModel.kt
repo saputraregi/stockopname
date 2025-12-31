@@ -1,3 +1,27 @@
+/**
+ * @file StockOpnameViewModel.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief "Komandan Inventaris": Mengelola seluruh alur proses Stock Opname (pencacahan buku).
+ *
+ * @description
+ * ViewModel ini adalah komponen logika paling kompleks yang mengatur jalannya sesi Stock Opname.
+ * Ia bertindak sebagai pusat pemrosesan data saat petugas melakukan penyisiran buku di rak.
+ *
+ * Tugas utama ViewModel ini meliputi:
+ * 1. Mengelola sesi Stock Opname (Mulai Baru, Simpan Laporan).
+ * 2. Mengontrol alat pemindai untuk mode massal (RFID/UHF) maupun tunggal (Barcode).
+ * 3. Memproses setiap buku yang terpindai dan menentukan statusnya (Ditemukan, Hilang, atau Baru).
+ * 4. Menghitung statistik inventaris secara real-time (berapa yang sudah ketemu, berapa yang belum).
+ * 5. Menyediakan fitur penyaringan (Filter) daftar buku agar petugas mudah memantau area tertentu.
+ * 6. Mengirimkan data pindaian secara real-time ke komputer (Streaming to PC).
+ *
+ * Seluruh status pindaian disimpan sementara di memori dan database lokal sebelum akhirnya
+ * dibukukan menjadi laporan permanen.
+ */
+
 package com.example.aplikasistockopnameperpus.viewmodel
 
 import android.app.Application
@@ -39,32 +63,46 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** Data profil pengguna (opsional). */
 data class User(val uid: String, val displayName: String? = null)
 
+/** Status khusus untuk item yang ditemukan di lapangan tapi tidak ada di data master. */
 const val UNKNOWN_ITEM_IN_REPORT_STATUS = "TIDAK_DIKENAL_DI_MASTER"
 
+/**
+ * Kumpulan status tampilan (UI State) untuk layar Stock Opname.
+ * Berisi semua informasi yang perlu digambar di layar, termasuk statistik dan status alat.
+ */
 sealed class StockOpnameUiState {
+    /** Kondisi awal sebelum sesi dimulai. */
     data object Initial : StockOpnameUiState()
+    /** Kondisi saat sistem sedang sibuk (misal: menyimpan laporan). */
     data object Loading : StockOpnameUiState()
+    /** Kondisi sukses yang berisi seluruh data operasional untuk ditampilkan di layar. */
     data class Success(
         val displayedBooks: List<BookMasterDisplayWrapper>,
         val temporaryUnexpectedItemsForDisplay: List<StockOpnameItem>,
-        val allBooksInCurrentSessionForCalc: List<BookMaster>, // Ini akan menjadi buku yang sudah difilter
-        val totalBooksInMaster: Int, // Pertimbangkan apakah ini total sebelum atau sesudah filter
+        val allBooksInCurrentSessionForCalc: List<BookMaster>,
+        val totalBooksInMaster: Int,
         val foundBooksInSession: Int,
         val missingBooksInSession: Int,
         val newOrUnexpectedBooksCount: Int,
         val isUhfScanning: Boolean,
         val isBarcodeScanning: Boolean,
         val lastScanMessage: String,
-        val currentFilter: String, // Akan direpresentasikan dari FilterCriteria
+        val currentFilter: String,
         val toastMessage: String? = null,
         val currentOpnameSessionName: String,
         val sessionStartTimeMillis: Long
     ) : StockOpnameUiState()
+    /** Kondisi saat terjadi error sistem. */
     data class Error(val message: String) : StockOpnameUiState()
 }
 
+/**
+ * Pembungkus data buku untuk tampilan.
+ * Menentukan warna dan teks status agar ramah bagi mata pengguna.
+ */
 data class BookMasterDisplayWrapper(
     val bookMaster: BookMaster,
     val displayPairingStatusText: String,
@@ -76,29 +114,34 @@ data class BookMasterDisplayWrapper(
     val isSelectableForMissing: Boolean
 )
 
+/**
+ * Kelas utama pengelola logika Stock Opname.
+ */
 class StockOpnameViewModel(application: Application) : AndroidViewModel(application) {
 
+    /** Akses ke gudang data buku. */
     private val bookRepository: BookRepository = (application as MyApplication).bookRepository
+    /** Akses ke fitur pemindai (RFID & Barcode). */
     private val sdkManager: ChainwaySDKManager = (application as MyApplication).sdkManager
-    private val realtimeStreamManager: RealtimeStreamManager = (application as MyApplication).realtimeStreamManager // Ganti dengan getApplication()
+    /** Akses ke fitur pengiriman data ke PC. */
+    private val realtimeStreamManager: RealtimeStreamManager = (application as MyApplication).realtimeStreamManager
+    /** Penyimpanan sementara agar EPC yang sama tidak dikirim berkali-kali ke PC. */
     private val sentEpcCache = mutableSetOf<String>()
 
     private val defaultSessionNameFormat = Constants.EXPORT_DATE_FORMAT
 
+    /** State utama yang dipantau oleh layar Stock Opname. */
     private val _uiState = MutableStateFlow<StockOpnameUiState>(StockOpnameUiState.Initial)
     val uiState: StateFlow<StockOpnameUiState> = _uiState.asStateFlow()
 
-    // State untuk FilterCriteria baru
+    /** Kriteria penyaringan buku yang sedang aktif. */
     private val _currentFilterCriteria = MutableStateFlow(FilterCriteria())
     val currentFilterCriteria: StateFlow<FilterCriteria> = _currentFilterCriteria.asStateFlow()
-
-    // _currentFilter (filter string lama) DIHAPUS
-    // private val _currentFilter = MutableStateFlow(getApplication<Application>().getString(R.string.filter_all))
 
     private val _temporaryUnexpectedItems = MutableStateFlow<List<StockOpnameItem>>(emptyList())
     private val _currentUser = MutableStateFlow(User(uid = "default_user_id"))
 
-    // Mengambil buku yang sudah difilter dari repository berdasarkan _currentFilterCriteria
+    /** Aliran data buku dari database yang secara otomatis menyaring data setiap kali filter diubah. */
     private val filteredBooksFromRepository: StateFlow<List<BookMaster>> = _currentFilterCriteria
         .flatMapLatest { criteria ->
             Log.d("StockOpnameViewModel", "Observing books with new filter criteria: $criteria")
@@ -119,12 +162,18 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
 
     private var observerJob: Job? = null
 
+    /**
+     * Inisialisasi: Menghubungkan pendengar alat dan memulai pemantauan data otomatis.
+     */
     init {
         Log.d("StockOpnameViewModel", "ViewModel initialized.")
         setupSdkListeners()
         observeDataAndUpdateUi()
     }
 
+    /**
+     * Mengonversi data mentah buku menjadi format yang siap ditempel di layar (warna & teks).
+     */
     private fun mapBookMasterToDisplayWrapper(book: BookMaster): BookMasterDisplayWrapper {
         val context: Context = getApplication<Application>().applicationContext
         val displayPairingStatusText: String
@@ -209,10 +258,15 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         )
     }
 
+    /** Fungsi internal mengambil nama status. */
     private fun getStatusName(status: OpnameStatus): String {
         return status.name // Asumsi hanya nama enum
     }
 
+    /**
+     * Pemantau Data Real-time: Fungsi ini menggabungkan daftar buku, item tak terduga, dan filter
+     * menjadi satu paket informasi statistik yang akan muncul di layar secara otomatis.
+     */
     private fun observeDataAndUpdateUi() {
         observerJob?.cancel()
         observerJob = viewModelScope.launch {
@@ -288,6 +342,7 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /** Membangun teks keterangan filter yang sedang aktif di bagian atas layar. */
     private fun buildActiveFilterDescription(criteria: FilterCriteria): String {
         val parts = mutableListOf<String>()
         criteria.opnameStatus?.let { parts.add("Status: ${it.name}") }
@@ -302,11 +357,13 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
     }
 
 
+    /** Menerapkan filter baru ke daftar buku. */
     fun applyFilterCriteria(criteria: FilterCriteria) {
         Log.d("StockOpnameViewModel", "Applying filter criteria: $criteria")
         _currentFilterCriteria.value = criteria
     }
 
+    /** Mengirimkan identitas buku yang dipindai ke komputer target. */
     private fun sendItemCodeToPc(epc: String) {
         if (sentEpcCache.contains(epc)) {
             return // Jika sudah, langsung keluar dan tidak melakukan apa-apa.
@@ -330,6 +387,9 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /**
+     * Menyiapkan "pendengar" otomatis terhadap sinyal dari alat pemindai fisik.
+     */
     private fun setupSdkListeners() {
         sdkManager.onUhfTagScanned = { epc ->
             Log.d("StockOpnameViewModel", "SDK CB: onUhfTagScanned: $epc")
@@ -419,6 +479,10 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /**
+     * Memulai sesi Stock Opname baru. Seluruh status pindaian sebelumnya akan di-reset.
+     * @param sessionNameFromInput Nama sesi yang diinginkan (opsional).
+     */
     fun startNewOpnameSession(sessionNameFromInput: String? = null) {
         viewModelScope.launch {
             _uiState.value = StockOpnameUiState.Loading
@@ -476,6 +540,7 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /** Memperbarui nama sesi di tengah jalan. */
     fun updateCurrentOpnameSessionName(newName: String) {
         _uiState.update { currentState ->
             if (currentState is StockOpnameUiState.Success) {
@@ -488,7 +553,13 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    // Di StockOpnameViewModel
+    /**
+     * Fungsi Inti: Memproses kode unik yang baru saja masuk dari alat pemindai.
+     * Ia akan memeriksa ke database:
+     * - Jika buku terdaftar: Status diubah jadi 'Ditemukan' (FOUND).
+     * - Jika sudah pernah ditemukan: Memberikan peringatan scan ganda.
+     * - Jika tidak dikenal: Dimasukkan sebagai 'Item Baru' (NEW_ITEM).
+     */
     private fun processScannedIdentifier(identifier: String, method: ScanMethod, actualScannedLocationProvided: String) {
         if (identifier.isBlank()) { /* ... */ return }
 
@@ -631,6 +702,7 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /** Menyalakan atau mematikan pemindaian massal RFID (UHF). */
     fun toggleUhfScan() {
         val currentState = _uiState.value
         if (currentState is StockOpnameUiState.Success) {
@@ -686,6 +758,7 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /** Menyalakan pemindaian tunggal Barcode. */
     fun toggleBarcodeScan() {
         val currentState = _uiState.value
         if (currentState is StockOpnameUiState.Success) {
@@ -740,9 +813,7 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    // Fungsi filterAndSortData (filter string lama) TIDAK DIPERLUKAN LAGI
-    // jika filter dilakukan oleh DAO. Dihapus.
-
+    /** Menandai buku-buku terpilih sebagai 'Hilang' (MISSING) secara manual. */
     fun markSelectedMissing(bookIds: List<Long>) {
         if (bookIds.isEmpty()) return
         viewModelScope.launch {
@@ -765,6 +836,10 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /**
+     * Langkah Akhir: Menyimpan hasil Stock Opname menjadi laporan permanen.
+     * Sebelum disimpan, sistem akan otomatis menandai buku yang 'Belum Discan' menjadi 'Hilang'.
+     */
     fun saveCurrentOpnameSession(onResult: (reportId: Long?, success: Boolean, message: String) -> Unit) {
         val currentStateValue = _uiState.value
         if (currentStateValue !is StockOpnameUiState.Success) {
@@ -798,6 +873,7 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         proceedWithSavingSession(onResult)
     }
 
+    /** Proses internal penyusunan tabel laporan dari hasil pindaian. */
     private fun proceedWithSavingSession(onResult: (reportId: Long?, success: Boolean, message: String) -> Unit) {
         val latestSuccessState = _uiState.value as? StockOpnameUiState.Success
         if (latestSuccessState == null) {
@@ -924,7 +1000,7 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-
+    /** Membersihkan pesan toast di layar. */
     fun clearToastMessage() { // Fungsi ini mungkin tidak lagi diperlukan jika toast di-handle di collector observeDataAndUpdateUi
         _uiState.update { currentState ->
             if (currentState is StockOpnameUiState.Success) {
@@ -933,6 +1009,7 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    /** Pembersihan saat layar ditutup. */
     override fun onCleared() {
         super.onCleared()
         // sdkManager.releaseResources() // Pertimbangkan apakah ini perlu jika SDK dikelola oleh Application
@@ -940,4 +1017,3 @@ class StockOpnameViewModel(application: Application) : AndroidViewModel(applicat
         Log.d("StockOpnameViewModel", "ViewModel cleared.")
     }
 }
-

@@ -1,32 +1,44 @@
+/**
+ * @file ReportItemData.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief Mendefinisikan struktur data untuk menggabungkan hasil query dari beberapa tabel.
+ *
+ * @description
+ * Anggap file ini sebagai "Formulir Gabungan". Kelas ini bukanlah sebuah tabel di dalam
+ * database, melainkan sebuah DTO (Data Transfer Object). Fungsinya adalah sebagai wadah
+ * sementara untuk menampung data yang berasal dari penggabungan (JOIN) antara tabel
+ * [StockOpnameItem] dan tabel [BookMaster].
+ *
+ * Saat DAO menjalankan query untuk mengambil rincian laporan, ia akan mengisi objek ini.
+ * Dengan demikian, bagian lain dari aplikasi (seperti ViewModel) dapat dengan mudah mengakses
+ * informasi dari kedua tabel tersebut melalui satu objek tunggal, tanpa perlu melakukan
+ * query atau pemrosesan tambahan.
+ */
 package com.example.aplikasistockopnameperpus.data.model // Atau package yang sesuai
 
-import androidx.room.Embedded // Jika Anda ingin memetakan ke objek yang sudah ada
+import androidx.room.Embedded
 import com.example.aplikasistockopnameperpus.data.database.BookMaster
 import com.example.aplikasistockopnameperpus.data.database.StockOpnameItem
 
-// Pilihan 1: DTO dengan field-field individual (lebih kontrol atas nama kolom jika ada konflik)
-// data class ReportItemData(
-//     // Dari StockOpnameItem
-//     val itemId: Long, // soi_id atau nama unik jika ada konflik
-//     val itemReportId: Long, // soi_reportId
-//     val itemBookMasterId: Long?, // soi_bookMasterId
-//     val itemEpc: String?, // soi_rfidEpc
-//     // ... field lain dari StockOpnameItem dengan prefix jika perlu ...
-
-//     // Dari BookMaster
-//     val bookId: Long?, // bm_id
-//     val bookItemCode: String?, // bm_itemCode
-//     val bookTitle: String?, // bm_title
-//     // ... field lain dari BookMaster dengan prefix jika perlu ...
-// )
-
-// Pilihan 2: DTO dengan objek @Embedded (lebih sederhana jika tidak ada konflik nama kolom signifikan)
-// Room akan mencoba memetakan kolom dari hasil query ke field di StockOpnameItem dan BookMaster.
-// Anda mungkin perlu alias di query SQL jika ada nama kolom yang sama (selain ID).
+/**
+ * Sebuah Data Transfer Object (DTO) yang menggabungkan data dari [StockOpnameItem]
+ * dan [BookMaster] yang terkait.
+ *
+ * @property stockOpnameItem Objek yang berisi data dari tabel `stock_opname_items`.
+ *           Anotasi `@Embedded` dengan `prefix` digunakan untuk memberi nama unik pada
+ *           setiap kolom dari tabel ini dalam hasil query, menghindari konflik jika
+ *           ada nama kolom yang sama dengan tabel [BookMaster].
+ * @property bookMaster Objek yang berisi data dari tabel `book_master`. Dibuat nullable (`?`)
+ *           karena query menggunakan `LEFT JOIN`, yang berarti mungkin saja sebuah
+ *           [StockOpnameItem] (misalnya dari tag asing) tidak memiliki padanan di [BookMaster].
+ */
 data class ReportItemData(
-    @Embedded(prefix = "soi_") // Tambahkan prefix untuk menghindari konflik nama kolom (misal jika kedua tabel punya kolom 'id')
+    @Embedded(prefix = "soi_")
     val stockOpnameItem: StockOpnameItem,
 
     @Embedded(prefix = "bm_")
-    val bookMaster: BookMaster? // Nullable jika menggunakan LEFT JOIN dan mungkin tidak ada BookMaster
+    val bookMaster: BookMaster?
 )

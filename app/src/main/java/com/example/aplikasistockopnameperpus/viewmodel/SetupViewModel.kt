@@ -1,3 +1,26 @@
+/**
+ * @file SetupViewModel.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief "Pusat Pengaturan Alat": Mengelola konfigurasi teknis perangkat keras pemindai RFID.
+ *
+ * @description
+ * ViewModel ini bertindak sebagai panel kontrol untuk menyesuaikan kinerja alat pemindai (reader).
+ * Melalui file ini, aplikasi dapat berkomunikasi dengan perangkat keras untuk mengubah
+ * pengaturan sensitivitas, wilayah frekuensi, dan metode kerja pemindaian.
+ *
+ * Fitur yang dikelola meliputi:
+ * 1. Daya Pancar (Power): Mengatur seberapa jauh jangkauan baca alat.
+ * 2. Wilayah (Region): Menyesuaikan frekuensi kerja sesuai regulasi negara.
+ * 3. Protokol & RFLink: Mengatur teknis komunikasi antara alat dan tag.
+ * 4. Bank Memori: Menentukan bagian mana dari stiker RFID yang ingin dibaca (EPC, TID, atau User).
+ * 5. Pengaturan Lanjut: Fitur pencarian cepat (Fast Inventory) dan fokus tag.
+ *
+ * Seluruh pengaturan disimpan langsung ke dalam memori alat pemindai melalui [ChainwaySDKManager].
+ */
+
 package com.example.aplikasistockopnameperpus.viewmodel
 
 import android.app.Application
@@ -15,34 +38,42 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * Kelas pengelola logika untuk layar pengaturan (Setup) alat.
+ */
 class SetupViewModel(application: Application) : AndroidViewModel(application) {
 
+    /** Akses ke manajer perangkat keras Chainway. */
     private val sdkManager: ChainwaySDKManager = (application as MyApplication).sdkManager
 
     companion object {
         private const val TAG = "SetupViewModel"
     }
 
+    // --- LiveData: Jendela informasi yang dipantau oleh tampilan (UI) ---
+
     private val _isLoading = MutableLiveData<Boolean>(false)
+    /** Status apakah aplikasi sedang sibuk menyimpan atau memuat pengaturan dari alat. */
     val isLoading: LiveData<Boolean> = _isLoading
 
     private val _toastMessage = MutableLiveData<String?>()
+    /** Pesan pemberitahuan singkat untuk ditampilkan di layar. */
     val toastMessage: LiveData<String?> = _toastMessage
 
-    // --- 1. Output Power ---
+    // --- 1. Output Power (Daya Jangkauan) ---
     private val _currentPower = MutableLiveData<Int?>()
+    /** Nilai daya pancar alat saat ini (dalam satuan dBm). */
     val currentPower: LiveData<Int?> = _currentPower
-    // Rentang daya bisa berbeda per perangkat, 5-30 adalah contoh umum.
-    // Aplikasi demo Chainway menggunakan array string, yang kemudian di-parsen index + 1.
-    // Jika reader Anda mendukung range lain, sesuaikan.
-    private val _powerOptions = MutableLiveData<List<Int>>((1..33).toList()) // Contoh range lebih luas
+
+    private val _powerOptions = MutableLiveData<List<Int>>((1..33).toList())
+    /** Daftar pilihan angka daya yang didukung oleh alat. */
     val powerOptions: LiveData<List<Int>> = _powerOptions
 
-    // --- 2. Frequency/Region ---
+    // --- 2. Frequency/Region (Wilayah Frekuensi) ---
     private val _currentFrequencyRegion = MutableLiveData<String?>()
+    /** Nama wilayah frekuensi yang saat ini aktif di alat. */
     val currentFrequencyRegion: LiveData<String?> = _currentFrequencyRegion
-    // Sesuaikan daftar ini dengan nama yang lebih cocok dengan konstanta di ChainwaySDKManager
-    // dan urutan yang diinginkan di UI.
+
     private val _frequencyRegionOptions = MutableLiveData<List<String>>(
         listOf(
             "USA (FCC)", // Akan dipetakan ke REGION_USA_STANDARD
@@ -57,6 +88,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
             // Tambahkan region lain yang didukung dari ChainwaySDKManager
         )
     )
+    /** Daftar wilayah yang tersedia untuk dipilih. */
     val frequencyRegionOptions: LiveData<List<String>> = _frequencyRegionOptions
 
     // --- 3. Frequency Hopping ---
@@ -74,10 +106,12 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
     // Visibilitas mungkin tidak selalu true, bisa bergantung pada region.
     // Untuk beberapa region seperti USA, FreHop mungkin relevan.
     private val _isFreqHoppingContainerVisible = MutableLiveData<Boolean>(false)
+    /** Status apakah pilihan lompatan frekuensi perlu ditampilkan (bergantung wilayah). */
     val isFreqHoppingContainerVisible: LiveData<Boolean> = _isFreqHoppingContainerVisible
 
     // --- 4. Protocol ---
     private val _currentProtocol = MutableLiveData<String?>()
+    /** Protokol komunikasi yang digunakan (biasanya GEN2). */
     val currentProtocol: LiveData<String?> = _currentProtocol
     private val _protocolOptions = MutableLiveData<List<String>>(
         // UHFSetFragment hanya menunjukkan GEN2 (posisi 0). ISO18000-6B mungkin tidak umum/didukung.
@@ -87,6 +121,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- 5. RFLink Profile ---
     private val _currentRFLinkProfile = MutableLiveData<String?>()
+    /** Profil komunikasi radio yang sedang digunakan. */
     val currentRFLinkProfile: LiveData<String?> = _currentRFLinkProfile
     // Nama profil ini adalah contoh, nilai integer yang dikirim ke SDK adalah yang penting.
     // UHFSetFragment mengambil nilai integer dari arrayLinkValue yang didefinisikan di XML.
@@ -100,10 +135,12 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
             "RFLink Profile 3 (DSB_ASK, Tari 25us, DR 8, 320KHz)")  // Biasanya map ke 3
         // Sesuaikan dengan yang ada di R.array.arrayLink dan mapping ke nilai integer yang benar
     )
+    /** Daftar profil kecepatan data yang tersedia. */
     val rfLinkProfileOptions: LiveData<List<String>> = _rfLinkProfileOptions
 
     // --- 6. Memory Bank (Inventory Mode) ---
     private val _currentMemoryBank = MutableLiveData<String?>()
+    /** Bagian dari stiker RFID yang akan dipindai (EPC saja, EPC+TID, dll). */
     val currentMemoryBank: LiveData<String?> = _currentMemoryBank
     private val _memoryBankOptions = MutableLiveData<List<String>>(
         listOf("EPC Only", "EPC+TID", "USER Bank", "RESERVED Bank")
@@ -119,6 +156,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- 7. Session Gen2 ---
     private val _currentSessionId = MutableLiveData<String?>()
+    /** Identitas sesi yang digunakan agar pindaian tag massal tidak bentrok. */
     val currentSessionId: LiveData<String?> = _currentSessionId
     private val _sessionIdOptions = MutableLiveData<List<String>>(listOf("S0", "S1", "S2", "S3"))
     val sessionIdOptions: LiveData<List<String>> = _sessionIdOptions
@@ -129,11 +167,13 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
     val inventoriedFlagOptions: LiveData<List<String>> = _inventoriedFlagOptions
 
     private val _currentQValue = MutableLiveData<Int>(4) // Default Q dari UHFSetFragment (tidak eksplisit, tapi umum)
+    /** Nilai algoritma anti-tabrakan (Q Value) untuk kestabilan pindaian massal. */
     val currentQValue: LiveData<Int> = _currentQValue
     val qValueOptions: List<Int> = (0..15).toList() // Q value biasanya 0-15
 
     // --- 8. Fast Inventory ---
     private val _isFastInventoryOpen = MutableLiveData<Boolean?>(false) // Default ke false
+    /** Status apakah fitur pindaian super cepat sedang aktif. */
     val isFastInventoryOpen: LiveData<Boolean?> = _isFastInventoryOpen
 
     // --- 9. Additional Settings (Switches) ---
@@ -143,6 +183,9 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
     private val _isFastIDEnabled = MutableLiveData<Boolean>(false)
     val isFastIDEnabled: LiveData<Boolean> = _isFastIDEnabled
 
+    /**
+     * Inisialisasi: Menyiapkan saluran error dari alat ke aplikasi.
+     */
     init {
         Log.d(TAG, "ViewModel initialized. SDK Manager: $sdkManager")
         sdkManager.onError = { message ->
@@ -153,6 +196,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // --- Fungsi Pemetaan ---
+    /** Menerjemahkan nama wilayah menjadi kode angka yang dimengerti alat. */
     private fun mapRegionStringToInt(regionString: String?): Int? {
         return when (regionString) {
             "USA (FCC)" -> ChainwaySDKManager.REGION_USA_STANDARD
@@ -173,6 +217,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Menerjemahkan kode angka dari alat menjadi nama wilayah yang mudah dibaca. */
     private fun mapRegionIntToString(regionInt: Int?): String? {
         return when (regionInt) {
             ChainwaySDKManager.REGION_USA_STANDARD -> "USA (FCC)"
@@ -298,6 +343,10 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
     }
     // --- END Fungsi Pemetaan ---
 
+    /**
+     * Mengambil seluruh pengaturan teknis yang saat ini tersimpan di dalam alat pemindai.
+     * Fungsi ini memastikan aplikasi menampilkan kondisi riil alat saat layar pengaturan dibuka.
+     */
     fun loadAllInitialSettings() {
         if (!sdkManager.isDeviceReady("uhf")) {
             showToast("Reader UHF tidak terhubung. Tidak dapat memuat pengaturan.")
@@ -390,7 +439,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- Power ---
+    /** Meminta nilai daya pancar saat ini dari alat. */
     fun getPower() {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         viewModelScope.launch(Dispatchers.IO) {
@@ -403,6 +452,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Menyimpan nilai daya pancar baru ke dalam memori alat. */
     fun setPower(powerToSet: Int) {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         viewModelScope.launch(Dispatchers.IO) {
@@ -417,7 +467,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- Frequency/Region ---
+    /** Meminta informasi wilayah frekuensi saat ini dari alat. */
     fun getFrequencyRegion() {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         viewModelScope.launch(Dispatchers.IO) {
@@ -432,6 +482,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Menyimpan pengaturan wilayah frekuensi baru ke dalam alat. */
     fun setFrequencyRegion(regionString: String) {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         val regionInt = mapRegionStringToInt(regionString)
@@ -452,7 +503,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- Frequency Hopping ---
+    /** Mengatur lompatan frekuensi khusus (Frequency Hopping). */
     fun setFreqHopping(tableOrValue: String?) { // Type tidak lagi diperlukan jika hanya Custom Float
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         val freHopFloat = tableOrValue?.toFloatOrNull()
@@ -479,7 +530,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         showToast("Pengaturan Frekuensi Hopping tidak dapat dibaca dari reader. Menampilkan nilai terakhir yang di-set.")
     }
 
-    // --- Protocol ---
+    /** Meminta informasi protokol komunikasi saat ini. */
     fun getProtocol() {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         viewModelScope.launch(Dispatchers.IO) {
@@ -493,6 +544,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Mengatur protokol komunikasi baru (misal: GEN2). */
     fun setProtocol(protocolString: String) {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         val protocolInt = mapProtocolStringToInt(protocolString)
@@ -512,7 +564,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- RFLink Profile ---
+    /** Meminta informasi profil radio (RFLink) saat ini. */
     fun getRFLinkProfile() {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         viewModelScope.launch(Dispatchers.IO) {
@@ -526,6 +578,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Mengatur profil radio (RFLink) baru untuk menyesuaikan kecepatan baca. */
     fun setRFLinkProfile(rfLinkString: String) {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         val rfLinkInt = mapRFLinkStringToInt(rfLinkString)
@@ -545,7 +598,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- Memory Bank (Inventory Mode) ---
+    /** Dipanggil saat jenis memori tag dipilih di tampilan. */
     fun onMemoryBankSelected(bankString: String?) {
         _currentMemoryBank.value = bankString // Set nilai yang dipilih
         _isMemoryBankDetailsVisible.value = bankString == "USER Bank" || bankString == "RESERVED Bank"
@@ -555,6 +608,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Mengambil pengaturan bank memori yang saat ini aktif di alat. */
     fun getMemoryBankData() {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         viewModelScope.launch(Dispatchers.IO) {
@@ -596,6 +650,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Menyimpan pengaturan bank memori mana yang harus diprioritaskan saat pemindaian. */
     fun setMemoryBankInventoryMode(bankString: String?, offsetStr: String?, lengthStr: String?) {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         viewModelScope.launch(Dispatchers.IO) {
@@ -646,7 +701,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- Session Gen2 ---
+    /** Meminta pengaturan Sesi Gen2 (S0-S3) dari alat. */
     fun getSessionGen2() {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         viewModelScope.launch(Dispatchers.IO) {
@@ -661,6 +716,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Mengatur Sesi Gen2 untuk optimasi pembacaan ribuan tag sekaligus. */
     fun setSessionGen2(sessionIdString: String, inventoriedFlagString: String, qValueToSet: Int) {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         val sessionIdInt = mapSessionIdStringToInt(sessionIdString)
@@ -689,6 +745,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Mengubah nilai Q lokal di UI sebelum disimpan ke alat. */
     fun onQValueChanged(q: Int) {
         if (q in 0..15) {
             _currentQValue.value = q
@@ -698,7 +755,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- Fast Inventory ---
+    /** Meminta status fitur Fast Inventory (Baca Cepat). */
     fun getFastInventoryStatus() {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         viewModelScope.launch(Dispatchers.IO) {
@@ -712,6 +769,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Mengaktifkan atau menonaktifkan fitur baca cepat (Fast Inventory). */
     fun setFastInventoryStatus(isOpen: Boolean) {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         viewModelScope.launch(Dispatchers.IO) {
@@ -726,7 +784,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- TagFocus & FastID Switches ---
+    /** Mengatur fitur fokus pada satu tag (TagFocus). */
     fun setTagFocusEnabled(enabled: Boolean) {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         viewModelScope.launch(Dispatchers.IO) {
@@ -745,6 +803,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Mengatur fitur identifikasi cepat (FastID). */
     fun setFastIDEnabled(enabled: Boolean) {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         viewModelScope.launch(Dispatchers.IO) {
@@ -770,7 +829,10 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         showToast("Status FastID tidak dapat diambil dari SDK. Menampilkan nilai yang di-set terakhir.")
     }
 
-    // --- Factory Reset ---
+    /**
+     * Mengembalikan seluruh pengaturan alat ke kondisi standar pabrik.
+     * PERHATIAN: Semua kustomisasi daya dan wilayah akan terhapus.
+     */
     fun performFactoryReset() {
         if (!sdkManager.isDeviceReady("uhf")) { showToast("Reader UHF tidak terhubung."); return }
         viewModelScope.launch(Dispatchers.IO) {
@@ -787,19 +849,21 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Membersihkan pesan petunjuk (Toast) agar tidak muncul terus menerus. */
     fun clearToastMessage() {
         _toastMessage.value = null
     }
 
     private fun showToast(message: String) {
-        Log.d(TAG, message) // Tetap log untuk debugging
-        _toastMessage.postValue(message) // Update LiveData untuk ditampilkan di UI
+        Log.d(TAG, message)
+        _toastMessage.postValue(message)
     }
 
+    /** Pembersihan saat layar ditutup untuk mencegah kebocoran memori. */
     override fun onCleared() {
         super.onCleared()
-        sdkManager.onError = null // Hapus listener untuk menghindari memory leak
-        Log.d("SetupViewModel", "ViewModel Cleared.")
+        sdkManager.onError = null
+        Log.d("SetupViewModel", "ViewModel dibersihkan.")
     }
 }
 

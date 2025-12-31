@@ -1,3 +1,21 @@
+/**
+ * @file CsvFileExporter.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief Mengimplementasikan logika untuk mengekspor data ke format file CSV.
+ *
+ * @description
+ * Anggap file ini sebagai "Mesin Pencetak Laporan CSV". Kelas ini bertanggung jawab
+ * untuk mengambil daftar data dari aplikasi (seperti daftar buku atau hasil opname)
+ * dan mengubahnya menjadi format teks Comma-Separated Values (CSV) yang standar.
+ *
+ * Ia mengimplementasikan antarmuka [FileExporter], menyediakan metode konkret untuk
+ * menulis data ke sebuah [OutputStream]. Kelas ini juga menangani penulisan header,
+ * pemformatan tanggal, dan "escaping" karakter khusus seperti koma dan kutip
+ * untuk memastikan file CSV yang dihasilkan valid dan tidak rusak.
+ */
 package com.example.aplikasistockopnameperpus.util.exporter
 
 import android.util.Log
@@ -15,14 +33,26 @@ import java.text.SimpleDateFormat
 import java.util.Date // Pastikan import ini ada dan benar
 import java.util.Locale
 
+/**
+ * Implementasi dari [FileExporter] yang secara spesifik menangani ekspor ke format CSV.
+ */
 class CsvFileExporter : FileExporter {
 
     companion object {
         private const val TAG = "CsvFileExporter"
-        // Menggunakan java.util.Date untuk SimpleDateFormat
+        // Formatter standar untuk mengubah timestamp Long menjadi format tanggal yang dapat dibaca.
         private val DATE_FORMATTER = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
     }
 
+    /**
+     * Mengekspor daftar [BookMaster] ke sebuah [OutputStream] dalam format CSV.
+     * Operasi ini berjalan di IO dispatcher untuk tidak memblokir UI thread.
+     *
+     * @param books Daftar objek [BookMaster] yang akan diekspor.
+     * @param outputStream Stream tujuan di mana file CSV akan ditulis.
+     * @param headers Daftar String yang akan digunakan sebagai baris header pada file CSV.
+     * @return [ExportResult] yang mengindikasikan keberhasilan atau kegagalan operasi.
+     */
     override suspend fun exportBooks(
         books: List<BookMaster>,
         outputStream: OutputStream,
@@ -35,10 +65,11 @@ class CsvFileExporter : FileExporter {
             }
             try {
                 BufferedWriter(OutputStreamWriter(outputStream, "UTF-8")).use { writer ->
+                    // Tulis baris header
                     writer.append(headers.joinToString(","))
                     writer.newLine()
+                    // Tulis setiap baris data buku
                     books.forEach { book ->
-                        // Konversi Long timestamp ke Date untuk formatter
                         val lastSeenStr = book.lastSeenTimestamp?.let { DATE_FORMATTER.format(Date(it)) } ?: ""
                         val pairingTimestampStr = book.pairingTimestamp?.let { DATE_FORMATTER.format(Date(it)) } ?: ""
 
@@ -50,12 +81,11 @@ class CsvFileExporter : FileExporter {
                                 "CALLNUMBER" -> lineData.add(book.callNumber.csvEscape())
                                 "RFIDTAGHEX" -> lineData.add(book.rfidTagHex.csvEscape())
                                 "TID" -> lineData.add(book.tid.csvEscape())
-                                // Asumsi PairingStatus dan ScanStatus adalah Enum, jadi pakai .name
                                 "PAIRINGSTATUS" -> lineData.add(book.pairingStatus.name.csvEscape())
                                 "PAIRINGTIMESTAMP" -> lineData.add(pairingTimestampStr.csvEscape())
                                 "ACTUALLOCATION" -> lineData.add(book.locationName.csvEscape())
                                 "LASTSEENTIMESTAMP" -> lineData.add(lastSeenStr.csvEscape())
-                                else -> lineData.add("".csvEscape())
+                                else -> lineData.add("".csvEscape()) // Kolom kosong jika header tidak dikenal
                             }
                         }
                         writer.append(lineData.joinToString(","))
@@ -74,6 +104,14 @@ class CsvFileExporter : FileExporter {
         }
     }
 
+    /**
+     * Mengekspor daftar detail item opname ([StockOpnameItem]) ke sebuah [OutputStream] dalam format CSV.
+     *
+     * @param opnameItems Daftar objek [StockOpnameItem] yang akan diekspor.
+     * @param outputStream Stream tujuan di mana file CSV akan ditulis.
+     * @param headers Daftar String yang akan digunakan sebagai baris header.
+     * @return [ExportResult] yang mengindikasikan keberhasilan atau kegagalan.
+     */
     override suspend fun exportOpnameItems(
         opnameItems: List<StockOpnameItem>,
         outputStream: OutputStream,
@@ -89,8 +127,7 @@ class CsvFileExporter : FileExporter {
                     writer.append(headers.joinToString(","))
                     writer.newLine()
                     opnameItems.forEach { item ->
-                        // Konversi Long timestamp ke Date untuk formatter
-                        val scanTimestampStr = item.scanTimestamp.takeIf { it > 0L } // Pastikan perbandingan dengan Long
+                        val scanTimestampStr = item.scanTimestamp.takeIf { it > 0L }
                             ?.let { DATE_FORMATTER.format(Date(it)) } ?: ""
 
                         val lineData = mutableListOf<String>()
@@ -102,7 +139,7 @@ class CsvFileExporter : FileExporter {
                                 "ITEMCODE_MASTER" -> lineData.add(item.itemCodeMaster.csvEscape())
                                 "TITLE_MASTER" -> lineData.add(item.titleMaster.csvEscape())
                                 "SCAN_TIMESTAMP" -> lineData.add(scanTimestampStr.csvEscape())
-                                "STATUS" -> lineData.add(item.status.csvEscape()) // 'status' adalah String
+                                "STATUS" -> lineData.add(item.status.csvEscape())
                                 "ACTUAL_LOCATION_IF_DIFFERENT" -> lineData.add(item.actualLocationIfDifferent.csvEscape())
                                 else -> lineData.add("".csvEscape())
                             }
@@ -123,6 +160,16 @@ class CsvFileExporter : FileExporter {
         }
     }
 
+    /**
+     * Mengekspor hasil lengkap dari sebuah sesi opname, menggabungkan data dari
+     * [StockOpnameReport] dan [StockOpnameItem].
+     *
+     * @param opnameItems Daftar objek [StockOpnameItem] dari laporan.
+     * @param report Objek [StockOpnameReport] yang berisi ringkasan laporan.
+     * @param outputStream Stream tujuan di mana file CSV akan ditulis.
+     * @param headers Daftar String yang akan digunakan sebagai baris header.
+     * @return [ExportResult] yang mengindikasikan keberhasilan atau kegagalan.
+     */
     override suspend fun exportOpnameResults(
         opnameItems: List<StockOpnameItem>,
         report: StockOpnameReport?,
@@ -143,9 +190,9 @@ class CsvFileExporter : FileExporter {
                     writer.append(headers.joinToString(","))
                     writer.newLine()
 
+                    // Jika ada item, iterasi melalui item dan tambahkan data report di setiap baris.
                     if (opnameItems.isNotEmpty()) {
                         opnameItems.forEach { item ->
-                            // Konversi Long timestamp ke Date untuk formatter
                             val scanTimestampStr = item.scanTimestamp.takeIf { it > 0L }
                                 ?.let { DATE_FORMATTER.format(Date(it)) } ?: ""
                             val reportStartTimeStr = report?.startTimeMillis
@@ -157,7 +204,7 @@ class CsvFileExporter : FileExporter {
                             headers.forEach { header ->
                                 when (header.uppercase()) {
                                     // Kolom dari StockOpnameReport
-                                    "REPORT_ID" -> lineData.add(report?.reportId?.toString().csvEscape()) // Menggunakan reportId dari report
+                                    "REPORT_ID" -> lineData.add(report?.reportId?.toString().csvEscape())
                                     "REPORT_NAME" -> lineData.add(report?.reportName.csvEscape())
                                     "REPORT_START_TIME" -> lineData.add(reportStartTimeStr.csvEscape())
                                     "REPORT_END_TIME" -> lineData.add(reportEndTimeStr.csvEscape())
@@ -167,13 +214,12 @@ class CsvFileExporter : FileExporter {
                                     "TOTAL_ITEMS_NEW_OR_UNEXPECTED" -> lineData.add(report?.totalItemsNewOrUnexpected?.toString().csvEscape())
 
                                     // Kolom dari StockOpnameItem
-                                    // "ITEM_REPORT_ID" -> lineData.add(item.reportId.toString().csvEscape()) // Jika Anda ingin reportId dari item juga
                                     "RFID_SCANNED" -> lineData.add(item.rfidTagHexScanned.csvEscape())
                                     "TID_SCANNED" -> lineData.add(item.tidScanned.csvEscape())
                                     "ITEMCODE_MASTER" -> lineData.add(item.itemCodeMaster.csvEscape())
                                     "TITLE_MASTER" -> lineData.add(item.titleMaster.csvEscape())
                                     "SCAN_TIMESTAMP" -> lineData.add(scanTimestampStr.csvEscape())
-                                    "STATUS" -> lineData.add(item.status.csvEscape()) // 'status' adalah String
+                                    "STATUS" -> lineData.add(item.status.csvEscape())
                                     "ACTUAL_LOCATION_IF_DIFFERENT" -> lineData.add(item.actualLocationIfDifferent.csvEscape())
                                     else -> lineData.add("".csvEscape())
                                 }
@@ -182,8 +228,7 @@ class CsvFileExporter : FileExporter {
                             writer.newLine()
                         }
                     } else if (report != null) {
-                        // Hanya ada info report
-                        // Konversi Long timestamp ke Date untuk formatter
+                        // Jika hanya ada info report (tidak ada item), tulis satu baris ringkasan.
                         val reportStartTimeStr = report.startTimeMillis.let { DATE_FORMATTER.format(Date(it)) }
                         val reportEndTimeStr = report.endTimeMillis?.let { DATE_FORMATTER.format(Date(it)) } ?: ""
 
@@ -198,14 +243,10 @@ class CsvFileExporter : FileExporter {
                                 "TOTAL_ITEMS_FOUND" -> lineData.add(report.totalItemsFound.toString().csvEscape())
                                 "TOTAL_ITEMS_MISSING" -> lineData.add(report.totalItemsMissing.toString().csvEscape())
                                 "TOTAL_ITEMS_NEW_OR_UNEXPECTED" -> lineData.add(report.totalItemsNewOrUnexpected.toString().csvEscape())
-
-                                // Kolom item akan kosong
-                                "RFID_SCANNED", "TID_SCANNED", "ITEMCODE_MASTER", "TITLE_MASTER",
-                                "SCAN_TIMESTAMP", "STATUS", "ACTUAL_LOCATION_IF_DIFFERENT" -> lineData.add("".csvEscape())
                                 else -> lineData.add("".csvEscape())
                             }
                         }
-                        if (lineData.any { it.isNotEmpty() }) {
+                        if (lineData.any { !it.contentEquals("\"\"") && it.isNotEmpty() }) {
                             writer.append(lineData.joinToString(","))
                             writer.newLine()
                         }
@@ -224,8 +265,16 @@ class CsvFileExporter : FileExporter {
         }
     }
 
+    /**
+     * Fungsi ekstensi privat untuk "meloloskan" (escape) String agar aman untuk format CSV.
+     * Jika String mengandung koma, baris baru, atau kutip dua, ia akan dibungkus
+     * dengan kutip dua, dan setiap kutip dua di dalamnya akan digandakan.
+     *
+     * @return String yang sudah di-escape dan aman untuk CSV.
+     */
     private fun String?.csvEscape(): String {
         if (this == null) return ""
+        // Logika escape standar untuk CSV
         return if (this.contains(",") || this.contains("\n") || this.contains("\"")) {
             "\"${this.replace("\"", "\"\"")}\""
         } else {

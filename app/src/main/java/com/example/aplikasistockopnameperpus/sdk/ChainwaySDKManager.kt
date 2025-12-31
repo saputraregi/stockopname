@@ -1,3 +1,27 @@
+/**
+ * @file ChainwaySDKManager.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief "Manajer Perangkat Keras": Jembatan utama antara aplikasi dan hardware pemindai.
+ *
+ * @description
+ * Kelas ini mengelola seluruh interaksi dengan SDK Chainway (RSCJA). Ia bertugas untuk
+ * mengontrol modul fisik RFID (UHF) dan Barcode Scanner yang ada pada perangkat.
+ *
+ * Tanggung jawab utama kelas ini:
+ * 1. Inisialisasi & Koneksi: Membuka jalur komunikasi ke modul UHF dan Barcode.
+ * 2. Operasi Pemindaian: Menjalankan pindaian massal (RFID Inventory) dan tunggal (Barcode).
+ * 3. Manipulasi Tag: Membaca (Read), menulis (Write), dan mengunci (Lock) memori tag RFID.
+ * 4. Radar RFID: Mengelola fitur pelacakan lokasi buku secara visual.
+ * 5. Konfigurasi Hardware: Mengatur daya pancar (Power), wilayah frekuensi, dan protokol komunikasi.
+ * 6. Manajemen Sumber Daya: Memastikan alat dimatikan dengan benar untuk menghemat baterai.
+ *
+ * Semua hasil dari hardware (seperti kode buku yang terbaca) dikirimkan kembali ke aplikasi
+ * melalui sistem "Callback" agar tampilan layar (UI) bisa langsung diperbarui.
+ */
+
 package com.example.aplikasistockopnameperpus.sdk
 
 import android.app.Application
@@ -20,6 +44,10 @@ import com.rscja.deviceapi.interfaces.IUHF
 import com.rscja.deviceapi.interfaces.IUHFRadarLocationCallback
 import com.example.aplikasistockopnameperpus.model.RadarUiTag
 
+/**
+ * Objek pembantu untuk menerjemahkan angka kode kesalahan (Error Code) dari SDK
+ * menjadi pesan teks yang mudah dipahami oleh manusia.
+ */
 object ErrorCodeManage {
     // ... (Implementasi ErrorCodeManage.getMessage tetap sama seperti yang terakhir kita diskusikan)
     // Konstanta berdasarkan UhfBase$ErrorCode.java
@@ -37,6 +65,11 @@ object ErrorCodeManage {
     private const val ERROR_SEND_FAIL = 252
     private const val ERROR_RECV_FAIL = 253
 
+    /**
+     * Mengambil pesan deskriptif berdasarkan angka error dari SDK.
+     * @param errorCode Angka kode error yang dihasilkan alat.
+     * @return String pesan penjelasan kesalahan.
+     */
     fun getMessage(errorCode: Int?): String {
         if (errorCode == null) {
             Log.w("ErrorCodeManage", "Received null error code.")
@@ -63,85 +96,121 @@ object ErrorCodeManage {
     }
 }
 
+/**
+ * Kelas utama pengelola operasional perangkat keras pemindai.
+ */
 class ChainwaySDKManager(private val application: Application) {
 
+    /** Objek pengontrol modul RFID UHF. */
     private var uhfReader: RFIDWithUHFUART? = null
+    /** Objek pengontrol modul Barcode Scanner. */
     private var barcodeDecoder: BarcodeDecoder? = null
+
+    /** Status apakah sistem perangkat lunak (SDK) UHF sudah dimuat ke memori. */
     private var isUhfSdkInitialized: Boolean = false
+    /** Status apakah sistem perangkat lunak (SDK) Barcode sudah dimuat ke memori. */
     private var isBarcodeSdkInitialized: Boolean = false
+    /** Status koneksi fisik antara aplikasi dan modul UHF di dalam alat. */
     private var isUhfConnected: Boolean = false
+    /** Status koneksi fisik antara aplikasi dan modul Barcode di dalam alat. */
     private var isBarcodeConnected: Boolean = false
 
+    /** Menandakan apakah alat UHF sedang aktif memindai banyak tag (Inventory) atau melacak posisi (Radar). */
     var isUhfDeviceScanning: Boolean = false
         private set
+    /** Menandakan apakah laser pemindai Barcode sedang aktif memancar. */
     var isBarcodeDeviceScanning: Boolean = false
         private set
+    /** Menandakan apakah sistem pelacakan lokasi visual (Radar) sedang berjalan. */
     var isUhfRadarActive: Boolean = false
         private set
 
-    // ... (Callback-callback properti tetap sama) ...
+    // --- Kumpulan Pintu Keluar Data (Callbacks) ---
+    // Properti ini digunakan oleh layar (Activity/ViewModel) untuk menangkap hasil dari alat.
+
+    /** Dipanggil setiap kali alat menangkap kode identitas (EPC) dari buku melalui sinyal RFID. */
     var onUhfTagScanned: ((epc: String) -> Unit)? = null
+    /** Dipanggil saat laser barcode berhasil menerjemahkan kode batang menjadi teks data. */
     var onBarcodeScanned: ((barcodeData: String) -> Unit)? = null
+    /** Dipanggil jika terjadi gangguan operasional pada perangkat keras. */
     var onError: ((message: String) -> Unit)? = null
+    /** Dipanggil saat proses pindaian massal (Inventory) resmi berakhir. */
     var onUhfInventoryFinished: (() -> Unit)? = null
+    /** Dipanggil saat status kabel/koneksi alat berubah (misal: alat dicabut atau mati tiba-tiba). */
     var onDeviceStatusChanged: ((isConnected: Boolean, deviceType: String) -> Unit)? = null
+    /** Dipanggil saat proses penulisan identitas baru ke stiker RFID berhasil dilakukan. */
     var onTagWriteSuccess: ((writtenEpc: String) -> Unit)? = null
+    /** Dipanggil saat proses penulisan ke stiker RFID gagal (misal: tag menjauh saat proses tulis). */
     var onTagWriteFailed: ((errorMessage: String) -> Unit)? = null
+    /** Dipanggil saat kode unik pabrikan (TID) berhasil dibaca dari stiker RFID. */
     var onTagReadTidSuccess: ((tid: String, epcOfTagRead: String?) -> Unit)? = null
+    /** Dipanggil jika pembacaan kode unik pabrikan (TID) mengalami kegagalan. */
     var onTagReadTidFailed: ((errorMessage: String) -> Unit)? = null
+    /** Dipanggil saat pemindaian satu tag tunggal berhasil mendapatkan kode EPC. */
     var onSingleUhfTagEpcRead: ((epc: String, tidOfTagRead: String?) -> Unit)? = null
+    /** Dipanggil jika pemindaian satu tag tunggal gagal menemukan target di sekitar alat. */
     var onSingleUhfTagReadFailed: ((errorMessage: String) -> Unit)? = null
+    /** Dipanggil jika penguncian keamanan (Lock) pada memori RFID berhasil. */
     var onTagLockSuccess: (() -> Unit)? = null
+    /** Dipanggil jika penguncian keamanan pada memori RFID gagal. */
     var onTagLockFailed: ((errorMessage: String) -> Unit)? = null
+    /** Dipanggil saat segala bentuk operasi modul UHF resmi berhenti bekerja. */
     var onUhfOperationStopped: (() -> Unit)? = null
+    /** Dipanggil berkali-kali untuk mengirimkan data koordinat tag selama fitur Radar aktif. */
     var onUhfRadarDataUpdated: ((tags: List<RadarUiTag>) -> Unit)? = null
+    /** Dipanggil jika terjadi kesalahan teknis saat menjalankan fitur Radar. */
     var onUhfRadarError: ((message: String) -> Unit)? = null
+    /** Dipanggil saat fitur Radar visual resmi dimulai. */
     var onUhfRadarStarted: (() -> Unit)? = null
+    /** Dipanggil saat fitur Radar visual resmi dihentikan. */
     var onUhfRadarStopped: (() -> Unit)? = null
 
     companion object {
+        /** Label identitas kelas untuk catatan riwayat (log) sistem. */
         private val TAG = ChainwaySDKManager::class.java.simpleName
 
-        // Konstanta Region Frekuensi UHF berdasarkan analisis UHFSetFragment.java
-        // dari aplikasi demo Chainway.
+        // --- Daftar Wilayah Frekuensi UHF ---
+        // Konstanta ini menentukan frekuensi radio yang digunakan sesuai standar negara masing-masing.
 
-        /** China Standard (840-845MHz) */
+        /** Standar frekuensi China (840-845MHz). */
         const val REGION_CHINA_840_845 = 0x01
-        /** China Standard (920-925MHz) */
+        /** Standar frekuensi China (920-925MHz). */
         const val REGION_CHINA_920_925 = 0x02
-        /** ETSI Standard (Europe) */
+        /** Standar frekuensi Eropa (ETSI). */
         const val REGION_ETSI_STANDARD = 0x04
-        /** United States Standard */
+        /** Standar frekuensi Amerika Serikat (FCC). */
         const val REGION_USA_STANDARD = 0x08
-        /** Korea */
-        const val REGION_KOREA = 0x16 // Sesuai dengan getMode() di UHFSetFragment
-        /** Japan */
-        const val REGION_JAPAN = 0x32 // Sesuai dengan getMode() di UHFSetFragment
-        /** South Africa 915-919MHz */
+        /** Standar frekuensi Korea. */
+        const val REGION_KOREA = 0x16
+        /** Standar frekuensi Jepang. */
+        const val REGION_JAPAN = 0x32
+        /** Standar frekuensi Afrika Selatan (915-919MHz). */
         const val REGION_SOUTH_AFRICA_915_919 = 0x33
-        /** New Zealand */
+        /** Standar frekuensi Selandia Baru. */
         const val REGION_NEW_ZEALAND = 0x34
-        /** Morocco */
+        /** Standar frekuensi Maroko. */
         const val REGION_MOROCCO = 0x80
 
-        // Tambahkan region lain jika Anda menemukannya di R.string.xxx_Standard
-        // atau jika SDK mendukungnya dengan kode berbeda.
+        /** Pilihan wilayah frekuensi default jika tidak diatur secara manual. */
+        const val REGION_DEFAULT = REGION_USA_STANDARD
 
-        // Default jika tidak ada yang cocok (mengikuti logika getMode())
-        const val REGION_DEFAULT = REGION_USA_STANDARD // Atau nilai lain yang sesuai
-
-        // Konstanta Protokol (Jika belum ada di IUHF dan diperlukan)
-        const val PROTOCOL_GEN2 = 0 // Umumnya 0 untuk ISO18000-6C / EPC Gen2
-        // UHFSetFragment menggunakan SpinnerAgreement.getSelectedItemPosition()
-        // yang biasanya dimulai dari 0.
+        /** Protokol komunikasi standar untuk EPC Class 1 Gen 2 (ISO18000-6C). */
+        const val PROTOCOL_GEN2 = 0
+        /** Nilai koreksi posisi pembacaan awal dari SDK (umumnya 0). */
         private const val SDK_FRONT_OFFSET = 0
     }
 
+    /** Menyimpan nilai sudut mentah yang diterima langsung dari sensor radar hardware. */
     private var sdkRawRadarAngle: Int = 0
 
+
+    /**
+     * Jembatan internal untuk menerima data lokasi radar dari SDK.
+     * Mengonversi sudut mentah alat menjadi data yang bisa digambar di layar.
+     */
     private val radarCallbackInternal = object : IUHFRadarLocationCallback {
         override fun getAngleValue(angle: Int) {
-            // Fungsi ini sengaja dikosongkan karena kita menggunakan sudut dari setiap tag
+            // Abaikan
         }
 
         override fun getLocationValue(list: MutableList<RadarLocationEntity>?) {
@@ -150,22 +219,21 @@ class ChainwaySDKManager(private val application: Application) {
                 return
             }
 
-            val processedTags = list.map { sdkTag ->
-                val rawAngle = sdkTag.angle
-                val normalizedAngle = rawAngle - SDK_FRONT_OFFSET
-                val finalUiAngle = -normalizedAngle
+            val processedTags = list.mapNotNull { sdkTag ->
+                val rawAngle = sdkTag.angle // SDK: 0 (kiri) -> 90 (depan) -> 180 (kanan)
+
+                // Formula konversi yang benar dan sederhana:
+                //val finalUiAngle = rawAngle - 180
+
+                if (sdkTag == list.firstOrNull()){
+                    Log.d(TAG, "Konversi Sudut (FINAL) -> Raw: $rawAngle, Final UI: $rawAngle")
+                }
 
                 RadarUiTag(
                     epc = sdkTag.tag,
                     distanceValue = sdkTag.value,
-                    uiAngle = finalUiAngle
+                    uiAngle = rawAngle
                 )
-            }
-
-            // Logging ini SANGAT PENTING untuk debug. Jangan dihapus.
-            if (processedTags.isNotEmpty()) {
-                val firstTag = processedTags.first()
-                Log.d(TAG, "Radar Data: Ditemukan ${processedTags.size} tag. Contoh Tag Pertama -> EPC: ${firstTag.epc}, Sudut UI Final: ${firstTag.uiAngle}")
             }
 
             Handler(Looper.getMainLooper()).post {
@@ -173,7 +241,6 @@ class ChainwaySDKManager(private val application: Application) {
             }
         }
     }
-// ...
 
 // Pastikan callback di Activity/ViewModel Anda mengharapkan sudut yang sudah disesuaikan:
 // var onUhfRadarDataUpdated: ((tags: List<RadarLocationEntity>, adjustedUiAngle: Int) -> Unit)? = null
@@ -182,6 +249,7 @@ class ChainwaySDKManager(private val application: Application) {
         Log.d(TAG, "ChainwaySDKManager constructor called.")
     }
 
+    /** Mendapatkan pesan kesalahan terakhir dari modul UHF dalam bentuk teks. */
     private fun getUhfLastErrorString(): String {
         return try {
             val errorCode = uhfReader?.getErrCode()
@@ -191,7 +259,7 @@ class ChainwaySDKManager(private val application: Application) {
         }
     }
 
-    // Fungsi initUhfRadarIfNeeded DIPINDAHKAN KE ATAS startUhfRadar
+    /** Memastikan modul radar siap digunakan, melakukan inisialisasi jika perlu. */
     private fun initUhfRadarIfNeeded(contextPassed: Context): Boolean {
         if (!isDeviceReady("uhf")) {
             initializeModules() // Ini akan mencoba menginisialisasi dan menghubungkan
@@ -204,7 +272,10 @@ class ChainwaySDKManager(private val application: Application) {
         return true
     }
 
-
+    /**
+     * Membuka koneksi ke modul hardware UHF dan Barcode.
+     * Fungsi ini harus dipanggil di awal aplikasi agar alat bisa bekerja.
+     */
     fun initializeModules() {
         Log.i(TAG, "Initializing SDK modules...")
         // Inisialisasi UHF
@@ -286,6 +357,11 @@ class ChainwaySDKManager(private val application: Application) {
         return isUhfConnected || isBarcodeConnected
     }
 
+    /**
+     * Memeriksa apakah modul tertentu siap untuk melakukan pindaian.
+     * @param type Jenis modul ("uhf", "barcode", atau "any").
+     * @return True jika alat siap.
+     */
     fun isDeviceReady(type: String = "any"): Boolean {
         val uhfEffectivelyReady = if (uhfReader != null && isUhfSdkInitialized) {
             try {
@@ -306,8 +382,10 @@ class ChainwaySDKManager(private val application: Application) {
         }
     }
 
-    // Di ChainwaySDKManager.kt
-    // Di ChainwaySDKManager.kt
+    /**
+     * Memulai pemindaian massal tag RFID (Inventory Mode).
+     * Alat akan terus mencari tag di sekitar sampai dihentikan.
+     */
     fun startUhfInventory() {
         if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Not ready for inventory.") }; return }
         if (isBarcodeDeviceScanning) { Handler(Looper.getMainLooper()).post { onError?.invoke("Hentikan scan barcode dahulu.")}; return }
@@ -337,6 +415,7 @@ class ChainwaySDKManager(private val application: Application) {
         }
     }
 
+    /** Objek pendengar hasil pemindaian massal RFID dari alat. */
     private val inventoryCallback = object : IUHFInventoryCallback {
         override fun callback(uhfTagInfo: UHFTAGInfo?) { // Nama parameter mungkin berbeda di SDK Anda, sesuaikan
             if (uhfTagInfo != null && !uhfTagInfo.epc.isNullOrEmpty()) {
@@ -354,6 +433,11 @@ class ChainwaySDKManager(private val application: Application) {
         // Jadi, callback object Anda mungkin perlu seperti ini jika itu adalah IUHFInventoryCallback yang sama yang digunakan oleh SDK:
     }
 
+    /**
+     * Menulis ulang identitas (EPC) baru ke dalam chip RFID.
+     * @param epcDataHex Kode identitas baru dalam format Hexadecimal (24 karakter).
+     * @param passwordAccess Kata sandi akses tag (default "00000000").
+     */
     fun writeUhfTag(epcDataHex: String, currentEpcFilter: String? = null, passwordAccess: String = "00000000") {
         if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onTagWriteFailed?.invoke("UHF not ready for write") }; return }
         if (isUhfDeviceScanning || isBarcodeDeviceScanning) { Handler(Looper.getMainLooper()).post { onTagWriteFailed?.invoke("Device busy") }; return }
@@ -376,6 +460,7 @@ class ChainwaySDKManager(private val application: Application) {
         Handler(Looper.getMainLooper()).post { onUhfOperationStopped?.invoke() }
     }
 
+    /** Mencari satu tag RFID terdekat dan membaca EPC beserta TID-nya. */
     fun readSingleUhfTagEpcNearby() {
         if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onSingleUhfTagReadFailed?.invoke("UHF not ready") }; return }
         if (isUhfDeviceScanning || isBarcodeDeviceScanning) { Handler(Looper.getMainLooper()).post { onSingleUhfTagReadFailed?.invoke("Device busy") }; return }
@@ -393,6 +478,10 @@ class ChainwaySDKManager(private val application: Application) {
         Handler(Looper.getMainLooper()).post { onUhfOperationStopped?.invoke() }
     }
 
+    /**
+     * Membaca kode unik pabrikan (TID) dari sebuah tag RFID yang sudah diketahui EPC-nya.
+     * Digunakan untuk memastikan keaslian tag atau fitur "Pairing".
+     */
     fun readTidFromTagWithEpc(epcToFilterHex: String?, passwordAccess: String = "00000000", tidReadLengthInWords: Int = 6) {
         Log.d(TAG, "readTidFromTagWithEpc called. EPC: $epcToFilterHex, Length: $tidReadLengthInWords words")
         if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onTagReadTidFailed?.invoke("UHF not ready for TID read.") }; return }
@@ -426,6 +515,15 @@ class ChainwaySDKManager(private val application: Application) {
         }
     }
 
+    /**
+     * Membaca kode unik pabrikan (TID) dari satu tag RFID yang berada paling dekat dengan alat.
+     *
+     * Berbeda dengan pembacaan terfilter, fungsi ini akan mencari tag apa pun yang memberikan
+     * sinyal terkuat (biasanya yang paling dekat) tanpa mempedulikan kode EPC-nya.
+     *
+     * @param passwordAccess Kata sandi untuk mengakses area memori tag (default: "00000000").
+     * @param tidReadLengthInWords Jumlah kata (words) yang akan dibaca dari bank TID (default: 6 words).
+     */
     fun readTidFromNearbyTag(passwordAccess: String = "00000000", tidReadLengthInWords: Int = 6) {
         if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onTagReadTidFailed?.invoke("UHF not ready") }; return }
         if (isUhfDeviceScanning || isBarcodeDeviceScanning) { Handler(Looper.getMainLooper()).post { onTagReadTidFailed?.invoke("Device busy") }; return }
@@ -444,12 +542,16 @@ class ChainwaySDKManager(private val application: Application) {
         } finally { isUhfDeviceScanning = false; Handler(Looper.getMainLooper()).post { onUhfOperationStopped?.invoke() } }
     }
 
-    // Di ChainwaySDKManager.kt
-
-    // Callback yang sudah ada:
-    // var onTagReadTidSuccess: ((tid: String, epcAssociated: String?) -> Unit)? = null // epcAssociated bisa jadi EPC yang digunakan untuk filter
-    // var onTagReadTidFailed: ((errorMessage: String) -> Unit)? = null
-
+    /**
+     * Membaca kode unik pabrikan (TID) dari tag RFID tertentu dengan menggunakan penyaring EPC.
+     *
+     * Fungsi ini sangat berguna untuk memastikan bahwa data TID yang dibaca berasal dari tag
+     * yang benar-benar diinginkan (tertarget), bukan tag lain yang berada di sekitarnya.
+     *
+     * @param epcToFilterHex Kode identitas (EPC) 24 karakter yang digunakan sebagai kriteria pencarian tag target.
+     * @param passwordAccess Kata sandi akses memori tag (default: "00000000").
+     * @param tidReadLengthInWords Jumlah kata (words) yang ingin dibaca dari area memori TID (default: 6 words).
+     */
     fun readTidUsingEpcFilter(
         epcToFilterHex: String,
         // Anda mungkin tidak butuh password di sini jika default,
@@ -503,7 +605,13 @@ class ChainwaySDKManager(private val application: Application) {
         // Jika Anda menambahkan isUhfDeviceScanning = true di awal, jangan lupa set false dan panggil onUhfOperationStopped
     }
 
-
+    /**
+     * Mengunci memori tag (Lock) agar tidak bisa diubah-ubah lagi.
+     * @param targetEpc Tag yang akan dikunci.
+     * @param passwordAccess Password akses tag.
+     * @param lockBank Area memori yang akan dikunci (EPC, USER, TID, dll).
+     * @param lockAction Jenis penguncian (Lock, Unlock, Permanent Lock, dll).
+     */
     fun lockUhfTag(targetEpc: String?, passwordAccess: String, lockBank: Int, lockAction: Int) {
         if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onTagLockFailed?.invoke("UHF not ready for lock") }; return }
         if (isUhfDeviceScanning || isBarcodeDeviceScanning) { Handler(Looper.getMainLooper()).post { onTagLockFailed?.invoke("Device busy") }; return }
@@ -541,6 +649,11 @@ class ChainwaySDKManager(private val application: Application) {
         Handler(Looper.getMainLooper()).post { onUhfOperationStopped?.invoke() }
     }
 
+    /**
+     * Menjalankan fitur Radar Visual untuk mencari keberadaan sebuah buku (EPC) tertentu.
+     * @param context Konteks aplikasi.
+     * @param targetEpc Kode EPC buku yang ingin dicari lokasinya.
+     */
     fun startUhfRadar(context: Context, targetEpc: String?) {
         if (!initUhfRadarIfNeeded(context)) return
         if (isUhfRadarActive) { Log.w(TAG, "Radar UHF sudah aktif."); return }
@@ -575,6 +688,7 @@ class ChainwaySDKManager(private val application: Application) {
         }
     }
 
+    /** Menghentikan fitur radar visual. */
     fun stopUhfRadar() {
         if (!isUhfRadarActive) { Log.w(TAG, "Radar UHF tidak aktif."); return }
         Log.d(TAG, "Attempting to stop UHF Radar.")
@@ -591,6 +705,7 @@ class ChainwaySDKManager(private val application: Application) {
         // uhfReader?.setRadarLocationCallback(null) // Atau apa pun metode untuk clear callback radar
     }
 
+    /** Mengatur sensitivitas jarak deteksi radar (parameter 0-100). */
     fun setUhfRadarDynamicDistance(parameter: Int): Boolean {
         if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onUhfRadarError?.invoke("UHF: Gagal Set Jarak Radar (Not Ready)") }; return false }
         val success = uhfReader?.setDynamicDistance(parameter)
@@ -599,6 +714,7 @@ class ChainwaySDKManager(private val application: Application) {
         return success ?: false
     }
 
+    /** Menghentikan seluruh operasi aktif pada modul RFID (Inventory atau Radar). */
     fun stopUhfOperation() {
         if (isUhfRadarActive) { stopUhfRadar() }
         else if (isUhfDeviceScanning) {
@@ -607,6 +723,7 @@ class ChainwaySDKManager(private val application: Application) {
         } else { Handler(Looper.getMainLooper()).post { onUhfOperationStopped?.invoke() }; Log.i(TAG, "Tidak ada operasi UHF aktif untuk dihentikan.") }
     }
 
+    /** Menyalakan laser pemindai Barcode. */
     fun startBarcodeScan() {
         if (!isDeviceReady("barcode")) { Handler(Looper.getMainLooper()).post { onError?.invoke("Barcode: Not ready.")}; return }
         if (isUhfDeviceScanning) { Handler(Looper.getMainLooper()).post { onError?.invoke("Hentikan operasi UHF dahulu.")}; return }
@@ -615,6 +732,8 @@ class ChainwaySDKManager(private val application: Application) {
         if (success == true) { isBarcodeDeviceScanning = true; Log.i(TAG, "Scan barcode DIMULAI.") }
         else { Handler(Looper.getMainLooper()).post { onError?.invoke("Gagal memulai scan barcode.")}; Log.e(TAG, "Gagal memulai scan barcode.") }
     }
+
+    /** Mematikan laser pemindai Barcode. */
     fun stopBarcodeScan() {
         if (isBarcodeDeviceScanning) { // Hanya jika memang sedang aktif
             barcodeDecoder?.stopScan()     // Perintah SDK untuk berhenti
@@ -624,46 +743,316 @@ class ChainwaySDKManager(private val application: Application) {
         }
     }
 
-    fun getUhfPower(): Int? { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Get Power (Not Ready)")}; return null }; return try { uhfReader?.power } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Get Power (${e.message})")}; null } }
-    fun setUhfPower(power: Int): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Set Power (Not Ready)")}; return false }; return try { uhfReader?.setPower(power) ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Set Power (${e.message})")}; false } }
-    fun getUhfFrequencyModeInt(): Int? { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Get Freq (Not Ready)")}; return null }; return try { uhfReader?.frequencyMode } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Get Freq (${e.message})")}; null } }
-    fun setUhfFrequencyModeInt(regionInt: Int): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Set Freq (Not Ready)")}; return false }; return try { uhfReader?.setFrequencyMode(regionInt) ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Set Freq (${e.message})")}; false } }
-    fun setUhfFreHop(frequencyValue: Float): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Set FreHop (Not Ready)")}; return false }; return try { uhfReader?.setFreHop(frequencyValue) ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Set FreHop (${e.message})")}; false } }
-    fun getUhfProtocolInt(): Int? { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Get Proto (Not Ready)")}; return null }; return try { uhfReader?.protocol } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Get Proto (${e.message})")}; null } }
-    fun setUhfProtocolInt(protocolInt: Int): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Set Proto (Not Ready)")}; return false }; return try { uhfReader?.setProtocol(protocolInt) ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Set Proto (${e.message})")}; false } }
-    fun getUhfRFLinkInt(): Int? { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Get RFLink (Not Ready)")}; return null }; return try { uhfReader?.rfLink } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Get RFLink (${e.message})")}; null } }
-    fun setUhfRFLinkInt(rfLinkInt: Int): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Set RFLink (Not Ready)")}; return false }; return try { uhfReader?.setRFLink(rfLinkInt) ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Set RFLink (${e.message})")}; false } }
-    fun getUhfInventoryMode(): InventoryModeEntity? { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Get InvMode (Not Ready)")}; return null }; return try { uhfReader?.getEPCAndTIDUserMode() } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Get InvMode (${e.message})")}; null } }
-    fun setUhfInventoryModeEpcOnly(): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Set InvMode EPC (Not Ready)")}; return false }; return try { uhfReader?.setEPCMode() ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Set InvMode EPC (${e.message})")}; false } }
-    fun setUhfInventoryModeEpcAndTid(): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Set InvMode EPC+TID (Not Ready)")}; return false }; return try { uhfReader?.setEPCAndTIDMode() ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Set InvMode EPC+TID (${e.message})")}; false } }
-    fun setUhfInventoryReadUserBank(offset: Int, length: Int): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Set InvMode User (Not Ready)")}; return false }; return try { uhfReader?.setEPCAndTIDUserMode(offset, length) ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Set InvMode User (${e.message})")}; false } }
-    fun setUhfInventoryReadReservedBank(offset: Int, length: Int): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Set InvMode Reserved (Not Ready)")}; return false }; return try { val modeEntity = InventoryModeEntity.Builder().setMode(InventoryModeEntity.MODE_EPC_RESERVED).setReservedOffset(offset).setReservedLength(length).build(); uhfReader?.setEPCAndTIDUserMode(modeEntity) ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Set InvMode Reserved (${e.message})") }; false } }
-    fun getUhfGen2Settings(): Gen2Entity? { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Get Gen2 (Not Ready)")}; return null }; return try { uhfReader?.getGen2() } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Get Gen2 (${e.message})")}; null } }
-    fun setUhfGen2Settings(session: Int, target: Int, qValue: Int = 4): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Set Gen2 (Not Ready)")}; return false }; return try { val gen2Entity = uhfReader?.getGen2() ?: Gen2Entity(); gen2Entity.querySession = session; gen2Entity.queryTarget = target; gen2Entity.q = qValue; uhfReader?.setGen2(gen2Entity) ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Set Gen2 (${e.message})") }; false } }
-    fun getUhfFastInventoryStatusInt(): Int? { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Get FastInv (Not Ready)")}; return null }; return try { uhfReader?.fastInventoryMode } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Get FastInv (${e.message})")}; null } }
-    fun setUhfFastInventoryEnabled(enabled: Boolean): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Set FastInv (Not Ready)")}; return false }; return try { uhfReader?.setFastInventoryMode(enabled) ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Set FastInv (${e.message})")}; false } }
-    fun setUhfTagFocusEnabled(enabled: Boolean): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Set TagFocus (Not Ready)")}; return false }; return try { uhfReader?.setTagFocus(enabled) ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Set TagFocus (${e.message})")}; false } }
-    fun setUhfFastIDEnabled(enabled: Boolean): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail Set FastID (Not Ready)")}; return false }; return try { uhfReader?.setFastID(enabled) ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err Set FastID (${e.message})")}; false } }
-    fun performUhfFactoryReset(): Boolean { if (!isDeviceReady("uhf")) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Fail FactoryReset (Not Ready)")}; return false }; return try { uhfReader?.factoryReset() ?: false } catch (e: Exception) { Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Err FactoryReset (${e.message})")}; false } }
+    /**
+     * Mengambil kekuatan daya pancar (Output Power) modul UHF saat ini.
+     * @return Nilai daya dalam satuan dBm (misal: 30), atau null jika alat tidak siap.
+     */
+    fun getUhfPower(): Int? {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Ambil Power (Alat Belum Siap)") }
+            return null
+        }
+        return try { uhfReader?.power } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Ambil Power (${e.message})") }
+            null
+        }
+    }
 
+    /**
+     * Mengatur kekuatan daya pancar modul UHF (mengatur jarak jangkauan baca).
+     * @param power Nilai daya yang diinginkan (umumnya rentang 5 - 30 dBm).
+     * @return True jika pengaturan berhasil diterapkan ke hardware.
+     */
+    fun setUhfPower(power: Int): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Atur Power (Alat Belum Siap)") }
+            return false
+        }
+        return try { uhfReader?.setPower(power) ?: false } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Atur Power (${e.message})") }
+            false
+        }
+    }
+
+    /**
+     * Mendapatkan mode wilayah frekuensi (Region) yang sedang aktif pada alat.
+     * @return Kode angka wilayah (misal: China, USA, Europe), atau null jika error.
+     */
+    fun getUhfFrequencyModeInt(): Int? {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Ambil Frekuensi (Alat Belum Siap)") }
+            return null
+        }
+        return try { uhfReader?.frequencyMode } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Ambil Frekuensi (${e.message})") }
+            null
+        }
+    }
+
+    /**
+     * Mengatur wilayah frekuensi kerja alat (Region) sesuai standar negara.
+     * @param regionInt Kode angka wilayah frekuensi.
+     * @return True jika wilayah frekuensi berhasil diubah.
+     */
+    fun setUhfFrequencyModeInt(regionInt: Int): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Atur Frekuensi (Alat Belum Siap)") }
+            return false
+        }
+        return try { uhfReader?.setFrequencyMode(regionInt) ?: false } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Atur Frekuensi (${e.message})") }
+            false
+        }
+    }
+
+    /**
+     * Mengatur fitur Frequency Hopping (lompatan frekuensi) untuk stabilitas sinyal.
+     * @param frequencyValue Nilai frekuensi kustom.
+     */
+    fun setUhfFreHop(frequencyValue: Float): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Atur FreHop (Alat Belum Siap)") }
+            return false
+        }
+        return try { uhfReader?.setFreHop(frequencyValue) ?: false } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Atur FreHop (${e.message})") }
+            false
+        }
+    }
+
+    /** Mendapatkan protokol komunikasi yang sedang digunakan (misal: EPC Gen2). */
+    fun getUhfProtocolInt(): Int? {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Ambil Protokol (Alat Belum Siap)") }
+            return null
+        }
+        return try { uhfReader?.protocol } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Ambil Protokol (${e.message})") }
+            null
+        }
+    }
+
+    /** Mengatur protokol komunikasi hardware. */
+    fun setUhfProtocolInt(protocolInt: Int): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Atur Protokol (Alat Belum Siap)") }
+            return false
+        }
+        return try { uhfReader?.setProtocol(protocolInt) ?: false } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Atur Protokol (${e.message})") }
+            false
+        }
+    }
+
+    /** Mendapatkan profil tautan radio (RFLink) yang menentukan kecepatan data. */
+    fun getUhfRFLinkInt(): Int? {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Ambil RFLink (Alat Belum Siap)") }
+            return null
+        }
+        return try { uhfReader?.rfLink } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Ambil RFLink (${e.message})") }
+            null
+        }
+    }
+
+    /** Mengatur profil RFLink pada hardware. */
+    fun setUhfRFLinkInt(rfLinkInt: Int): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Atur RFLink (Alat Belum Siap)") }
+            return false
+        }
+        return try { uhfReader?.setRFLink(rfLinkInt) ?: false } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Atur RFLink (${e.message})") }
+            false
+        }
+    }
+
+    /** Mendapatkan konfigurasi Memory Bank yang sedang dipantau saat inventarisasi. */
+    fun getUhfInventoryMode(): InventoryModeEntity? {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Ambil Mode Inv (Alat Belum Siap)") }
+            return null
+        }
+        return try { uhfReader?.getEPCAndTIDUserMode() } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Ambil Mode Inv (${e.message})") }
+            null
+        }
+    }
+
+    /** Mengatur alat agar hanya membaca area EPC saat melakukan pindaian massal. */
+    fun setUhfInventoryModeEpcOnly(): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Set Mode EPC (Alat Belum Siap)") }
+            return false
+        }
+        return try { uhfReader?.setEPCMode() ?: false } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Set Mode EPC (${e.message})") }
+            false
+        }
+    }
+
+    /** Mengatur alat agar membaca EPC dan TID sekaligus saat melakukan pindaian massal. */
+    fun setUhfInventoryModeEpcAndTid(): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Set Mode EPC+TID (Alat Belum Siap)") }
+            return false
+        }
+        return try { uhfReader?.setEPCAndTIDMode() ?: false } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Set Mode EPC+TID (${e.message})") }
+            false
+        }
+    }
+
+    /** Mengatur pindaian massal untuk membaca area User Bank dengan jarak (offset) dan panjang tertentu. */
+    fun setUhfInventoryReadUserBank(offset: Int, length: Int): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Set Mode User (Alat Belum Siap)") }
+            return false
+        }
+        return try { uhfReader?.setEPCAndTIDUserMode(offset, length) ?: false } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Set Mode User (${e.message})") }
+            false
+        }
+    }
+
+    /** Mengatur pindaian massal untuk membaca area Reserved Bank (misal: Password). */
+    fun setUhfInventoryReadReservedBank(offset: Int, length: Int): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Set Mode Reserved (Alat Belum Siap)") }
+            return false
+        }
+        return try {
+            val modeEntity = InventoryModeEntity.Builder()
+                .setMode(InventoryModeEntity.MODE_EPC_RESERVED)
+                .setReservedOffset(offset)
+                .setReservedLength(length)
+                .build()
+            uhfReader?.setEPCAndTIDUserMode(modeEntity) ?: false
+        } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Set Mode Reserved (${e.message})") }
+            false
+        }
+    }
+
+    /** Mendapatkan pengaturan tingkat lanjut EPC Gen2 (Session, Target, Q Value). */
+    fun getUhfGen2Settings(): Gen2Entity? {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Ambil Gen2 (Alat Belum Siap)") }
+            return null
+        }
+        return try { uhfReader?.getGen2() } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Ambil Gen2 (${e.message})") }
+            null
+        }
+    }
+
+    /**
+     * Mengatur parameter algoritma pencacahan tag (Gen2).
+     * @param session Sesi pindaian (0-3).
+     * @param target Target inventaris (A atau B).
+     * @param qValue Nilai Q untuk menentukan slot pembacaan (umumnya 4).
+     */
+    fun setUhfGen2Settings(session: Int, target: Int, qValue: Int = 4): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Set Gen2 (Alat Belum Siap)") }
+            return false
+        }
+        return try {
+            val gen2Entity = uhfReader?.getGen2() ?: Gen2Entity()
+            gen2Entity.querySession = session
+            gen2Entity.queryTarget = target
+            gen2Entity.q = qValue
+            uhfReader?.setGen2(gen2Entity) ?: false
+        } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Set Gen2 (${e.message})") }
+            false
+        }
+    }
+
+    /** Mendapatkan status mode Fast Inventory (pindaian cepat). */
+    fun getUhfFastInventoryStatusInt(): Int? {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Ambil FastInv (Alat Belum Siap)") }
+            return null
+        }
+        return try { uhfReader?.fastInventoryMode } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Ambil FastInv (${e.message})") }
+            null
+        }
+    }
+
+    /** Mengaktifkan atau menonaktifkan mode pindaian cepat (Fast Inventory). */
+    fun setUhfFastInventoryEnabled(enabled: Boolean): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Set FastInv (Alat Belum Siap)") }
+            return false
+        }
+        return try { uhfReader?.setFastInventoryMode(enabled) ?: false } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Set FastInv (${e.message})") }
+            false
+        }
+    }
+
+    /** Mengatur fitur Tag Focus untuk menghindari pembacaan berulang pada tag yang sama. */
+    fun setUhfTagFocusEnabled(enabled: Boolean): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Set TagFocus (Alat Belum Siap)") }
+            return false
+        }
+        return try { uhfReader?.setTagFocus(enabled) ?: false } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Set TagFocus (${e.message})") }
+            false
+        }
+    }
+
+    /** Mengaktifkan fitur FastID untuk pembacaan identitas chip yang lebih cepat. */
+    fun setUhfFastIDEnabled(enabled: Boolean): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Set FastID (Alat Belum Siap)") }
+            return false
+        }
+        return try { uhfReader?.setFastID(enabled) ?: false } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Set FastID (${e.message})") }
+            false
+        }
+    }
+
+    /** Mengembalikan seluruh pengaturan internal modul UHF ke kondisi awal pabrikan. */
+    fun performUhfFactoryReset(): Boolean {
+        if (!isDeviceReady("uhf")) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Gagal Reset Pabrik (Alat Belum Siap)") }
+            return false
+        }
+        return try { uhfReader?.factoryReset() ?: false } catch (e: Exception) {
+            Handler(Looper.getMainLooper()).post { onError?.invoke("UHF: Error Reset Pabrik (${e.message})") }
+            false
+        }
+    }
+
+    /** Mengambil instansi objek pembaca UHF mentah dari SDK untuk kebutuhan tingkat lanjut. */
     fun getUhfReaderInstance(): RFIDWithUHFUART? { return if (isDeviceReady("uhf")) uhfReader else null }
 
+    /**
+     * Menghubungkan pendengar (listener) internal SDK agar setiap tag yang terbaca dikirim ke aplikasi.
+     * Logika ini memastikan tag hanya diproses saat mode Scan aktif dan bukan saat mode Radar.
+     */
     private fun setupUhfListener() {
         uhfReader?.setInventoryCallback(object : IUHFInventoryCallback {
             override fun callback(tagInfo: UHFTAGInfo?) {
                 tagInfo?.epc?.let { epc ->
                     if (epc.isNotEmpty()) {
+                        // Hanya teruskan data jika sedang memindai dan bukan dalam mode Radar visual
                         if (isUhfDeviceScanning && !isUhfRadarActive) {
                             Handler(Looper.getMainLooper()).post { onUhfTagScanned?.invoke(epc) }
                         }
                     }
                 }
             }
-            // HAPUS onInventoryStop() karena tidak ada di IUHFInventoryCallback standar
-            // override fun onInventoryStop() { /* ... */ }
         })
     }
 
+    /** Menyiapkan pendengar internal untuk hasil pembacaan Barcode. */
     private fun setupBarcodeListener() {
         // Di dalam setupBarcodeListener()
         barcodeDecoder?.setDecodeCallback(object : BarcodeDecoder.DecodeCallback {
@@ -703,6 +1092,11 @@ class ChainwaySDKManager(private val application: Application) {
         Log.i(TAG, "BarcodeDecoder DecodeCallback has been SET via setupBarcodeListener().")
     }
 
+    /**
+     * Melepaskan seluruh sumber daya hardware dan mematikan jalur komunikasi.
+     * Fungsi ini wajib dipanggil saat aplikasi ditutup agar tidak merusak modul hardware
+     * dan menghemat penggunaan baterai secara signifikan.
+     */
     fun releaseResources() {
         Log.i(TAG, "Releasing ChainwaySDKManager resources...")
         if (isUhfRadarActive) { stopUhfRadar() }

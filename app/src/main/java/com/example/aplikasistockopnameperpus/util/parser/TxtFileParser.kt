@@ -1,3 +1,20 @@
+/**
+ * @file TxtFileParser.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief Mengimplementasikan logika untuk membaca dan mengubah (parse) file teks berpemisah (.txt, .csv sederhana).
+ *
+ * @description
+ * Anggap file ini sebagai "Mesin Pembaca Teks Sederhana". Kelas ini berfungsi untuk
+ * membaca file teks di mana setiap baris adalah sebuah data dan kolom-kolomnya
+ * dipisahkan oleh sebuah karakter delimiter (misalnya koma atau semikolon).
+ *
+ * Ini adalah implementasi [FileParser] yang lebih mendasar dibandingkan CsvFileParser
+ * atau ExcelFileParser, karena ia mem-parsing baris secara manual menggunakan `split()`.
+ * Ia tetap tangguh dalam memetakan kolom secara dinamis dan menangani error dasar.
+ */
 package com.example.aplikasistockopnameperpus.util.parser
 
 import android.util.Log
@@ -11,17 +28,38 @@ import java.io.InputStream
 import java.io.IOException // Pastikan ini diimpor jika ada operasi I/O yang bisa melemparnya
 import java.nio.charset.StandardCharsets
 
-class TxtFileParser(private val delimiter: Char = ',') : FileParser { // Default delimiter koma
+/**
+ * Implementasi dari [FileParser] yang menangani file teks berpemisah.
+ *
+ * @param delimiter Karakter yang digunakan untuk memisahkan kolom dalam file. Defaultnya adalah koma ','.
+ */
+class TxtFileParser(private val delimiter: Char = ',') : FileParser {
 
     companion object {
         private const val TAG = "TxtFileParser"
     }
 
+    /**
+     * Mencari indeks (posisi) sebuah kolom berdasarkan namanya di dalam string header.
+     *
+     * @param headerLine String yang merepresentasikan seluruh baris header.
+     * @param columnName Nama kolom yang ingin dicari.
+     * @return Indeks kolom (berbasis 0) jika ditemukan, atau -1 jika tidak.
+     */
     private fun getColumnIndex(headerLine: String, columnName: String): Int {
-        // Menggunakan delimiter yang dikonfigurasi
+        // Menggunakan delimiter yang dikonfigurasi untuk memecah header
         return headerLine.split(delimiter).indexOfFirst { it.trim().equals(columnName, ignoreCase = true) }
     }
 
+    /**
+     * Mem-parse data dari [InputStream] file teks dan mengubahnya menjadi daftar [BookMaster].
+     * Proses ini berjalan di IO dispatcher untuk tidak memblokir UI thread.
+     *
+     * @param inputStream Stream dari file teks yang akan di-parse.
+     * @param onProgress Callback opsional untuk melaporkan kemajuan (jumlah baris yang diproses).
+     * @return [ParseResult] yang berisi daftar buku yang berhasil di-parse dan daftar peringatan,
+     *         atau error jika terjadi kesalahan fatal.
+     */
     override suspend fun parse(inputStream: InputStream, onProgress: ((Int) -> Unit)?): ParseResult {
         return withContext(Dispatchers.IO) {
             val books = mutableListOf<BookMaster>()
@@ -29,7 +67,7 @@ class TxtFileParser(private val delimiter: Char = ',') : FileParser { // Default
             var processedLineCount = 0
 
             try {
-                // Menggunakan bufferedReader dengan charset yang sesuai, UTF-8 adalah pilihan yang baik
+                // Menggunakan bufferedReader dengan charset UTF-8 dan memprosesnya per baris.
                 inputStream.bufferedReader(StandardCharsets.UTF_8).useLines { lines ->
                     val lineIterator = lines.iterator()
 
@@ -42,7 +80,7 @@ class TxtFileParser(private val delimiter: Char = ',') : FileParser { // Default
                     processedLineCount++
                     onProgress?.invoke(processedLineCount)
 
-                    // Dapatkan indeks kolom berdasarkan nama header dari Constants
+                    // Dapatkan indeks untuk setiap kolom yang relevan dari header.
                     val itemCodeIdx = getColumnIndex(headerLine, Constants.SlimsCsvHeaders.ITEM_CODE)
                     val titleIdx = getColumnIndex(headerLine, Constants.SlimsCsvHeaders.TITLE)
                     val callNumberIdx = getColumnIndex(headerLine, Constants.SlimsCsvHeaders.CALL_NUMBER)
@@ -62,7 +100,6 @@ class TxtFileParser(private val delimiter: Char = ',') : FileParser { // Default
 
                     if (itemCodeIdx == -1 || titleIdx == -1) {
                         Log.e(TAG, "Header '${Constants.SlimsCsvHeaders.ITEM_CODE}' atau '${Constants.SlimsCsvHeaders.TITLE}' tidak ditemukan di file TXT.")
-                        // Menggunakan pesan yang lebih spesifik jika ada
                         return@withContext ParseResult.InvalidFormat("Header wajib '${Constants.SlimsCsvHeaders.ITEM_CODE}' atau '${Constants.SlimsCsvHeaders.TITLE}' tidak ditemukan.")
                     }
 
@@ -72,7 +109,6 @@ class TxtFileParser(private val delimiter: Char = ',') : FileParser { // Default
                         currentDataLineNumber++
                         onProgress?.invoke(processedLineCount)
 
-                        // Menggunakan delimiter yang dikonfigurasi
                         val tokens = line.split(delimiter)
                         try {
                             val itemCode = tokens.getOrNull(itemCodeIdx)?.trim()
@@ -88,12 +124,13 @@ class TxtFileParser(private val delimiter: Char = ',') : FileParser { // Default
 
                             val rfidHex = itemCode.toEPC96Hex()
 
+                            // Buat objek BookMaster dari data baris.
                             books.add(
                                 BookMaster(
                                     itemCode = itemCode,
                                     title = title ?: "",
                                     rfidTagHex = rfidHex,
-                                    tid = null, // Sesuaikan jika ada kolom TID di file TXT
+                                    tid = null,
                                     callNumber = tokens.getOrNull(callNumberIdx)?.trim()?.takeIf { it.isNotEmpty() && it.lowercase() != "nan" },
                                     collectionType = tokens.getOrNull(collTypeNameIdx)?.trim()?.takeIf { it.isNotEmpty() },
                                     inventoryCode = tokens.getOrNull(inventoryCodeIdx)?.trim()?.takeIf { it.isNotEmpty() },
@@ -108,11 +145,11 @@ class TxtFileParser(private val delimiter: Char = ',') : FileParser { // Default
                                     invoiceDate = tokens.getOrNull(invoiceDateIdx)?.trim()?.takeIf { it.isNotEmpty() },
                                     inputDate = tokens.getOrNull(inputDateIdx)?.trim()?.takeIf { it.isNotEmpty() },
                                     lastUpdate = tokens.getOrNull(lastUpdateIdx)?.trim()?.takeIf { it.isNotEmpty() },
-                                    pairingStatus = PairingStatus.NOT_PAIRED // Default status
+                                    pairingStatus = PairingStatus.NOT_PAIRED // Status awal default
                                 )
                             )
                         } catch (e: IndexOutOfBoundsException) {
-                            warnings.add("Baris ${currentDataLineNumber}: Dilewati karena format kolom tidak sesuai (kurang kolom dari yang diharapkan berdasarkan delimiter '${delimiter}'). Isi baris: $line")
+                            warnings.add("Baris ${currentDataLineNumber}: Dilewati karena format kolom tidak sesuai (kurang kolom dari yang diharapkan berdasarkan delimiter '$delimiter'). Isi baris: $line")
                             Log.w(TAG, "Baris ${currentDataLineNumber}: IndexOutOfBounds - $line", e)
                         } catch (e: Exception) {
                             warnings.add("Baris ${currentDataLineNumber}: Error saat parsing baris '$line'. Pesan: ${e.message}")

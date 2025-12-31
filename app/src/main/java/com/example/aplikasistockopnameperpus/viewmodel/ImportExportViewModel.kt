@@ -1,3 +1,25 @@
+/**
+* @file ImportExportViewModel.kt
+* @author Regi Saputra
+* @since 30 Oktober 2025
+* @version 1.0
+*
+* @brief "Manajer Lalu Lintas Data": Mengelola proses masuk dan keluar data buku dari/ke file (Excel, CSV, TXT).
+*
+* @description
+* ViewModel ini bertugas sebagai jembatan antara file fisik yang ada di penyimpanan perangkat
+* dengan database internal aplikasi.
+*
+* Tugas utamanya meliputi:
+* 1. Mendeteksi jenis file yang dipilih pengguna.
+* 2. Membaca isi file (Parsing) dan mengubahnya menjadi daftar buku.
+* 3. Menyimpan daftar buku tersebut ke database aplikasi secara massal.
+* 4. Mengambil data dari database dan menyimpannya kembali menjadi file laporan (Ekspor).
+*
+* Seluruh proses ini dijalankan di "latar belakang" (background thread) agar aplikasi tidak
+* macet saat memproses ribuan data buku.
+*/
+
 package com.example.aplikasistockopnameperpus.viewmodel
 
 import android.app.Application
@@ -32,16 +54,27 @@ import kotlinx.coroutines.withContext
 import java.io.InputStream
 import java.io.OutputStream
 
-// Kelas ImportExportStatus tetap sama
+/**
+ * Representasi status proses (Sedang Jalan, Berhasil, atau Gagal).
+ * Digunakan oleh tampilan (UI) untuk memunculkan loading bar atau pesan sukses/error.
+ */
 sealed class ImportExportStatus {
+    /** Menandakan aplikasi sedang sibuk membaca atau menulis file. */
     object Loading : ImportExportStatus()
-    data class Progress(val percentage: Int, val processedItems: Int, val totalItems: Int) : ImportExportStatus() // totalItems bisa jadi jumlah baris
-    data class Success(val message: String, val warnings: List<String>? = null) : ImportExportStatus() // Tambah warnings
+
+    /** Menandakan proses sedang berjalan dengan detail persentase. */
+    data class Progress(val percentage: Int, val processedItems: Int, val totalItems: Int) : ImportExportStatus()
+
+    /** Menandakan proses selesai dengan sukses. */
+    data class Success(val message: String, val warnings: List<String>? = null) : ImportExportStatus()
+
+    /** Menandakan terjadi kesalahan (misal: file rusak atau memori penuh). */
     data class Error(val errorMessage: String) : ImportExportStatus()
-    // Anda bisa menambahkan InvalidFormat di sini juga jika ingin status spesifik untuk UI
-    // data class InvalidFormat(val message: String) : ImportExportStatus()
 }
 
+/**
+ * Kelas utama pengelola logika Impor dan Ekspor.
+ */
 class ImportExportViewModel(application: Application) : AndroidViewModel(application) {
 
     private val bookRepository: BookRepository
@@ -57,6 +90,9 @@ class ImportExportViewModel(application: Application) : AndroidViewModel(applica
     private val excelExporter = ExcelFileExporter()
     private val txtExporter = TxtFileExporter()
 
+    /**
+     * Inisialisasi awal: Menyiapkan koneksi ke database buku.
+     */
     init {
         val database = AppDatabase.getDatabase(application)
         bookRepository = BookRepository(
@@ -67,29 +103,45 @@ class ImportExportViewModel(application: Application) : AndroidViewModel(applica
     }
 
     private var _selectedImportFileUri = MutableLiveData<Uri?>()
-    val selectedImportFileUri: LiveData<Uri?> get() = _selectedImportFileUri // Dibuat public jika UI perlu observe
+    /** Alamat file yang dipilih pengguna untuk diimpor. */
+    val selectedImportFileUri: LiveData<Uri?> get() = _selectedImportFileUri
 
     private val _importStatus = MutableLiveData<ImportExportStatus?>()
+    /** Status terkini dari proses masuknya data (Impor). */
     val importStatus: LiveData<ImportExportStatus?> get() = _importStatus
 
     private val _exportStatus = MutableLiveData<ImportExportStatus?>()
+    /** Status terkini dari proses keluarnya data (Ekspor). */
     val exportStatus: LiveData<ImportExportStatus?> get() = _exportStatus
 
+    /**
+     * Mencatat file mana yang dipilih pengguna dari memori HP.
+     */
     fun setSelectedFileForImport(uri: Uri?) {
         _selectedImportFileUri.value = uri
         if (uri == null) {
-            _importStatus.value = null // Reset status jika file di-clear
+            _importStatus.value = null // Reset status jika pilihan file dihapus
         }
     }
 
+    /**
+     * Menghapus pilihan file impor.
+     */
     fun clearSelectedFileForImport() {
         setSelectedFileForImport(null)
     }
 
+    /**
+     * Membersihkan pesan status ekspor agar tidak muncul terus-menerus.
+     */
     fun clearExportStatus() {
         _exportStatus.value = null
     }
 
+    /**
+     * Memulai proses pemindahan data dari file ke database aplikasi.
+     * Fungsi ini akan mendeteksi jenis file, membacanya, dan menyimpannya satu per satu ke database.
+     */
     fun startImportMasterData() {
         val uri = _selectedImportFileUri.value ?: run {
             _importStatus.value = ImportExportStatus.Error("Tidak ada file dipilih untuk import.")
@@ -213,6 +265,12 @@ class ImportExportViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    /**
+     * Mengambil semua data master buku dari database dan menyimpannya ke dalam file (Ekspor).
+     *
+     * @param outputUri Alamat tujuan penyimpanan file.
+     * @param fileType Format file yang diinginkan pengguna.
+     */
     fun startExportMasterData(outputUri: Uri, fileType: FileType) {
         _exportStatus.value = ImportExportStatus.Loading
         viewModelScope.launch {
@@ -246,6 +304,10 @@ class ImportExportViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    /**
+     * Mengambil hasil pindaian Stock Opname terbaru dan menyimpannya ke dalam file.
+     * Sangat berguna untuk memberikan laporan hasil kerja ke pihak perpustakaan.
+     */
     fun startExportOpnameResult(outputUri: Uri, fileType: FileType) {
         _exportStatus.value = ImportExportStatus.Loading
         viewModelScope.launch {
@@ -293,6 +355,10 @@ class ImportExportViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    /**
+     * Fungsi internal untuk mendeteksi secara otomatis apakah sebuah file itu Excel, CSV, atau TXT.
+     * Ia akan melihat dari nama file (ekstensi) dan juga identitas digital file (MIME type).
+     */
     private suspend fun determineFileTypeFromUri(uri: Uri): FileType? {
         val context = getApplication<Application>()
         var determinedType: FileType? = null

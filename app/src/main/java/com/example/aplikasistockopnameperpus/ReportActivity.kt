@@ -1,3 +1,26 @@
+/**
+ * @file ReportActivity.kt
+ * @author Regi Saputra
+ * @since 30 Oktober 2025
+ * @version 1.0
+ *
+ * @brief "Layar Riwayat Laporan": Antarmuka untuk melihat dan mengelola daftar sesi stock opname yang telah selesai.
+ *
+ * @description
+ * Activity ini bertindak sebagai buku arsip digital. Di sini, petugas perpustakaan dapat melihat
+ * kembali semua sesi Stock Opname yang pernah dilakukan sebelumnya.
+ *
+ * Fitur utama:
+ * 1. Daftar Riwayat: Menampilkan nama sesi, tanggal, dan ringkasan hasil opname.
+ * 2. Pencarian & Saringan (Filter): Mencari laporan berdasarkan nama sesi atau rentang tanggal tertentu.
+ * 3. Pengurutan (Sorting): Mengurutkan laporan dari yang terbaru, terlama, atau berdasarkan abjad.
+ * 4. Indikator Aktif: Menampilkan teks keterangan filter/sort yang sedang diterapkan di bagian atas.
+ * 5. Detail Laporan: Membuka rincian lengkap pindaian buku dari laporan yang dipilih.
+ *
+ * Seluruh logika pengambilan data dari database dan penyaringan ditangani secara otomatis
+ * oleh [ReportViewModel].
+ */
+
 package com.example.aplikasistockopnameperpus
 
 import android.app.DatePickerDialog
@@ -13,10 +36,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.ui.semantics.setText
 import androidx.compose.ui.semantics.text
-// HAPUS Impor Compose UI yang tidak perlu:
-// import androidx.compose.ui.semantics.dismiss
-// import androidx.compose.ui.semantics.setText
-// import androidx.compose.ui.semantics.text
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -35,14 +54,27 @@ import java.util.Date
 import java.util.Locale
 import android.util.Log
 
+/**
+ * Kelas UI utama yang mengelola daftar laporan stock opname.
+ */
 class ReportActivity : AppCompatActivity() {
 
+    /** Objek untuk mengakses elemen tampilan di layar. */
     private lateinit var binding: ActivityReportBinding
+
+    /** Objek pengelola logika data laporan (ViewModel). */
     private val reportViewModel: ReportViewModel by viewModels()
+
+    /** Alat bantu untuk menempelkan daftar laporan ke dalam baris-baris di layar. */
     private lateinit var reportAdapter: ReportAdapter
 
+    /** Format standar tampilan tanggal (Hari/Bulan/Tahun). */
     private val sdf = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
 
+    /**
+     * Dipanggil saat layar pertama kali dibuat.
+     * Menyiapkan tampilan daftar, toolbar, dan memantau aliran data.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityReportBinding.inflate(layoutInflater)
@@ -54,6 +86,9 @@ class ReportActivity : AppCompatActivity() {
         // setupOptionalLayoutFilters() // Dibiarkan jika Anda tidak punya filter langsung di layout utama
     }
 
+    /**
+     * Menyiapkan bagian atas layar (Toolbar) dan tombol kembali.
+     */
     private fun setupToolbar() {
         setSupportActionBar(binding.toolbarReport)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
@@ -63,6 +98,10 @@ class ReportActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menyiapkan wadah daftar (RecyclerView) untuk menampilkan laporan.
+     * Saat sebuah laporan diklik, aplikasi akan berpindah ke layar Detail Laporan.
+     */
     private fun setupRecyclerView() {
         reportAdapter = ReportAdapter { selectedReport ->
             Toast.makeText(
@@ -85,6 +124,10 @@ class ReportActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Menghubungkan elemen UI dengan data dari ViewModel.
+     * Memastikan layar otomatis memperbarui daftar saat filter atau urutan diubah.
+     */
     private fun observeViewModel() {
         reportViewModel.allStockOpnameReports.observe(this) { reports ->
             if (reports.isNullOrEmpty()) {
@@ -122,7 +165,10 @@ class ReportActivity : AppCompatActivity() {
         }
     }
 
-    // Fungsi untuk menampilkan indikator filter/sort aktif di UI
+    /**
+     * Menampilkan teks keterangan di bagian atas daftar tentang filter/sort apa yang sedang aktif.
+     * Contoh: "Status: Rak A, Urutan: Terbaru".
+     */
     private fun updateActiveFilterSortIndicator(filter: ReportFilterCriteria?, sortOrder: ReportSortOrder) {
         val filterParts = mutableListOf<String>()
         filter?.nameQuery?.takeIf { it.isNotBlank() }?.let {
@@ -166,12 +212,13 @@ class ReportActivity : AppCompatActivity() {
         }
     }
 
-
+    /** Menyiapkan menu pilihan pada toolbar. */
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_report, menu)
         return true
     }
 
+    /** Mengatur tanda centang pada pilihan urutan (Sort) yang sedang aktif di dalam menu. */
     override fun onPrepareOptionsMenu(menu: Menu?): Boolean {
         val currentSort = reportViewModel.currentSortOrder.value
         // Gunakan safe call ?. untuk menghindari NullPointerException jika item tidak ditemukan
@@ -182,6 +229,7 @@ class ReportActivity : AppCompatActivity() {
         return super.onPrepareOptionsMenu(menu)
     }
 
+    /** Menangani aksi saat salah satu menu saringan atau pengurutan dipilih oleh pengguna. */
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         // Cek apakah item ada di dalam grup sebelum mencoba mengubah isChecked
         // Ini lebih aman jika ID group_sort_order tidak selalu ada atau jika item bukan bagian dari grup itu
@@ -233,6 +281,9 @@ class ReportActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Memunculkan kotak dialog (pop-up) bagi pengguna untuk mengatur saringan tanggal atau nama sesi.
+     */
     private fun showFilterDialog() {
         val dialogView = layoutInflater.inflate(R.layout.dialog_report_filter, null)
         val editTextStartDate = dialogView.findViewById<EditText>(R.id.editText_filter_start_date)
@@ -254,6 +305,7 @@ class ReportActivity : AppCompatActivity() {
         }
         currentFilter?.nameQuery?.let { editTextNameQuery.setText(it) }
 
+        /** Fungsi pembantu untuk memunculkan kalender (DatePicker) saat kolom tanggal diklik. */
         val setupDatePicker = { editText: EditText, isEndDate: Boolean ->
             editText.isFocusable = false
             editText.isClickable = true
