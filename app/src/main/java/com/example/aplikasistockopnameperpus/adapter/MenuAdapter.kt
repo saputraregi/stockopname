@@ -55,7 +55,7 @@ class MenuAdapter(
         MenuAction.READ_WRITE_TAG,
         MenuAction.RADAR,
         MenuAction.PAIRING_WRITE,
-        MenuAction.SETUP,
+        //MenuAction.SETUP,
         MenuAction.BOOK_CHECK,
         MenuAction.STREAM_TO_PC,
         MenuAction.READ_BARCODE

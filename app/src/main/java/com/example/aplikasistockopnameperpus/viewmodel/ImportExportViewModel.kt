@@ -286,10 +286,7 @@ class ImportExportViewModel(application: Application) : AndroidViewModel(applica
                         when (fileType) {
                             FileType.CSV -> csvExporter.exportBooks(books, outputStream) // Asumsi exportBooks ada di CsvFileExporter
                             FileType.EXCEL_XLSX -> excelExporter.exportBooks(books, outputStream) // Asumsi exportBooks ada di ExcelFileExporter
-                            FileType.EXCEL_XLS -> {
-                                _exportStatus.postValue(ImportExportStatus.Error("Format Excel (XLS) belum didukung untuk ekspor ini."))
-                                return@withContext
-                            }
+                            FileType.EXCEL_XLS -> excelExporter.exportBooks(books, outputStream)
                             FileType.TXT -> txtExporter.exportBooks(books, outputStream) // Asumsi exportBooks ada di TxtFileExporter
                         }
                     }
@@ -337,10 +334,7 @@ class ImportExportViewModel(application: Application) : AndroidViewModel(applica
                             // Pastikan exporter Anda memiliki metode exportOpnameResults
                             FileType.CSV -> csvExporter.exportOpnameResults(itemsForReport, latestReport, outputStream)
                             FileType.EXCEL_XLSX -> excelExporter.exportOpnameResults(itemsForReport, latestReport, outputStream)
-                            FileType.EXCEL_XLS -> {
-                                _exportStatus.postValue(ImportExportStatus.Error("Format Excel (XLS) belum didukung untuk ekspor hasil opname ini."))
-                                return@withContext
-                            }
+                            FileType.EXCEL_XLS -> excelExporter.exportOpnameResults(itemsForReport, latestReport, outputStream)
                             FileType.TXT -> txtExporter.exportOpnameResults(itemsForReport, latestReport, outputStream)
                         }
                     }

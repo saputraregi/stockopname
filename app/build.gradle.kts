@@ -55,6 +55,15 @@ android {
         viewBinding = true
         dataBinding = true
     }
+    packaging {
+        resources {
+            excludes += "/META-INF/DEPENDENCIES"
+            excludes += "/META-INF/NOTICE"
+            excludes += "/META-INF/LICENSE"
+            excludes += "/META-INF/LICENSE.txt"
+            excludes += "/META-INF/NOTICE.txt"
+        }
+    }
 }
 
 tasks.dokkaHtml.configure {
@@ -84,10 +93,12 @@ dependencies {
     //Untuk dokumentasi dengan Dokka
     //implementation("org.jetbrains.dokka:dokka-gradle-plugin:2.0.0")
 
+    implementation("com.fasterxml.woodstox:woodstox-core:6.5.0")
+    implementation("stax:stax-api:1.0.1")
     // Untuk file .xls (HSSF)
-    implementation("org.apache.poi:poi:5.2.5")
+    implementation("org.apache.poi:poi:4.1.2")
     // Untuk file .xlsx (XSSF)
-    implementation("org.apache.poi:poi-ooxml:5.2.5")
+    implementation("org.apache.poi:poi-ooxml:4.1.2")
 
     implementation ("com.google.android.flexbox:flexbox:3.0.0")
     implementation("androidx.work:work-runtime-ktx:2.9.0")

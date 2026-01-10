@@ -137,7 +137,7 @@ class UhfInitActivity : AppCompatActivity() {
             MenuItem("Read/Write Tag", R.drawable.ic_scan_uhf, MenuAction.READ_WRITE_TAG),
             MenuItem("Read Barcode", R.drawable.ic_barcode_menu, MenuAction.READ_BARCODE),
             MenuItem("Radar", R.drawable.ic_radar, MenuAction.RADAR),
-            MenuItem("Setup", R.drawable.ic_settings, MenuAction.SETUP)
+            //MenuItem("Setup", R.drawable.ic_settings, MenuAction.SETUP)
         )
 
         menuAdapter = MenuAdapter(menuItems, sdkManager.isDeviceReady("uhf")) { menuAction ->
@@ -156,7 +156,7 @@ class UhfInitActivity : AppCompatActivity() {
         // Daftar fitur yang wajib terhubung ke alat hardware
         val hardwareRequiredActions = listOf(
             MenuAction.STOCK_OPNAME, MenuAction.READ_WRITE_TAG, MenuAction.RADAR,
-            MenuAction.PAIRING_WRITE, MenuAction.SETUP, MenuAction.BOOK_CHECK,
+            //MenuAction.PAIRING_WRITE, MenuAction.SETUP, MenuAction.BOOK_CHECK,
             MenuAction.STREAM_TO_PC, MenuAction.READ_BARCODE
         )
 

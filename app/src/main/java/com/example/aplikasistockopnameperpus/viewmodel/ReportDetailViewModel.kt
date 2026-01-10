@@ -23,6 +23,7 @@ package com.example.aplikasistockopnameperpus.viewmodel
 
 import android.app.Application
 import android.content.Context
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Environment
 import android.util.Log
@@ -332,6 +333,12 @@ class ReportDetailViewModel(
             try {
                 FileWriter(file).use { writer -> writer.write(content) }
                 Log.i("ReportDetailVM", "File TXT berhasil dibuat di: ${file.absolutePath}")
+                MediaScannerConnection.scanFile(
+                    context,
+                    arrayOf(file.absolutePath),
+                    arrayOf("text/plain"), // MIME Type untuk file .txt
+                    null
+                )
                 return@withContext Uri.fromFile(file)
             } catch (e: IOException) {
                 Log.e("ReportDetailVM", "Gagal menulis file TXT", e)

@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.apache.poi.ss.usermodel.*
 import org.apache.poi.xssf.usermodel.XSSFWorkbook
+import org.apache.poi.hssf.usermodel.HSSFWorkbook
 import java.io.IOException
 import java.io.OutputStream
 import java.text.SimpleDateFormat
@@ -38,6 +39,14 @@ import java.util.Locale
  * Menggunakan pustaka Apache POI untuk membuat file spreadsheet.
  */
 class ExcelFileExporter : FileExporter {
+
+    init {
+        // Tambahkan ini untuk menghilangkan error Log4j2 di Android
+        System.setProperty("org.apache.poi.util.POILogger", "org.apache.poi.util.NullLogger")
+        System.setProperty("javax.xml.stream.XMLInputFactory", "com.ctc.wstx.stax.WstxInputFactory")
+        System.setProperty("javax.xml.stream.XMLOutputFactory", "com.ctc.wstx.stax.WstxOutputFactory")
+        System.setProperty("javax.xml.stream.XMLEventFactory", "com.ctc.wstx.stax.WstxEventFactory")
+    }
 
     companion object {
         private const val TAG = "ExcelFileExporter"
@@ -67,6 +76,13 @@ class ExcelFileExporter : FileExporter {
     }
 
     /**
+     * Fungsi pembantu untuk membuat Workbook sesuai tipe file.
+     */
+    private fun createWorkbook(isXlsx: Boolean): Workbook {
+        return if (isXlsx) XSSFWorkbook() else HSSFWorkbook()
+    }
+
+    /**
      * Mengekspor daftar [BookMaster] ke sebuah [OutputStream] dalam format Excel.
      * Operasi ini berjalan di IO dispatcher.
      *
@@ -86,7 +102,7 @@ class ExcelFileExporter : FileExporter {
                 return@withContext ExportResult.NoDataToExport
             }
             try {
-                XSSFWorkbook().use { workbook ->
+                createWorkbook(isXlsx = true).use { workbook ->
                     val sheet: Sheet = workbook.createSheet("Master Buku")
                     val headerCellStyle = createHeaderCellStyle(workbook)
 
@@ -122,11 +138,6 @@ class ExcelFileExporter : FileExporter {
                             }
                             currentRow.createCell(cellIndex++).setCellValue(cellValue)
                         }
-                    }
-
-                    // Sesuaikan lebar kolom secara otomatis
-                    if (headers.isNotEmpty()) {
-                        headers.indices.forEach { sheet.autoSizeColumn(it) }
                     }
                     workbook.write(outputStream)
                 }
@@ -193,10 +204,6 @@ class ExcelFileExporter : FileExporter {
                             }
                             currentRow.createCell(cellIndex++).setCellValue(cellValue)
                         }
-                    }
-
-                    if (headers.isNotEmpty()) {
-                        headers.indices.forEach { sheet.autoSizeColumn(it) }
                     }
                     workbook.write(outputStream)
                 }
@@ -309,10 +316,6 @@ class ExcelFileExporter : FileExporter {
                             }
                             currentRow.createCell(cellIndex++).setCellValue(cellValue)
                         }
-                    }
-
-                    if (headers.isNotEmpty()) {
-                        headers.indices.forEach { sheet.autoSizeColumn(it) }
                     }
                     workbook.write(outputStream)
                 }
